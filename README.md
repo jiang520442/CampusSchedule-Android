@@ -6,6 +6,7 @@
 - 界面设计：[docs/界面设计说明.md](docs/界面设计说明.md)（白底蓝调 OriginOS 风格，含设计令牌与截图）
 - 真机测试：[docs/真机测试指南.md](docs/真机测试指南.md)
 - 提醒实测：[docs/提醒实测记录-2026-12-15.md](docs/提醒实测记录-2026-12-15.md)（模拟器熄屏准点触发 / 自动排下一条 / 点击通知回应用）
+- 真机调试：[docs/真机调试记录-2026-12-15.md](docs/真机调试记录-2026-12-15.md)（iQOO Neo9 / Android 17：360dp 窄屏适配、vivo 后台冻结与白名单、16:05 提醒复测）
 - 真实课表导入样例：[samples/import-schedule.json](samples/import-schedule.json)（27 门课，字段与鸿蒙版备份一致）
 - 调试安装包：本地 `dist/CampusSchedule-Android-debug.apk`（9.7 MB，`*.apk` 不入库；执行 `assembleDebug` 自动生成到 `app/build/outputs/apk/debug/`）
 

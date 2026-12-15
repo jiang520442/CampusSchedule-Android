@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -56,7 +57,8 @@ import com.example.campusschedule.ui.components.parseCourseColor
 import com.example.campusschedule.ui.theme.Origin
 import java.time.LocalDate
 
-private val SLOT_HEIGHT = 62.dp
+/** 节次高度：360dp 宽的 vivo 真机上 8 节可一屏完整露出（字号不变，仅压缩行高） */
+private val SLOT_HEIGHT = 56.dp
 
 /** 左侧节次时间列：加宽并内缩，时间不再贴卡片边缘；右侧主体列宽几乎不变 */
 private val TIME_COL_WIDTH = 44.dp
@@ -126,6 +128,8 @@ fun ScheduleScreen(
     val today = LocalDate.now()
     val weekStartDate = ScheduleRules.localDate(ScheduleRules.weekStartMs(config, displayedWeek))
     val daysShown = if (config.showWeekend) 7 else 5
+    // 窄屏（如 360dp 宽的 vivo 真机）显示 7 天时每列仅约 42dp：课程块用紧凑排版（隐藏地点、缩小字号与内边距）
+    val compactDays = daysShown == 7 && LocalConfiguration.current.screenWidthDp < 400
     val isCurrentWeekShown = displayedWeek == currentWeek
     val pendingCount = tasks.count { !it.isDone }
     val beforeStart = ScheduleRules.isBeforeSemesterStart(config, nowMs)
@@ -346,6 +350,7 @@ fun ScheduleScreen(
                                     courses = courses,
                                     week = displayedWeek,
                                     dayOfWeek = day,
+                                    compact = compactDays,
                                     onCourseClick = onCourseClick
                                 )
                             }
@@ -384,6 +389,7 @@ private fun DayColumn(
     courses: List<Course>,
     week: Int,
     dayOfWeek: Int,
+    compact: Boolean,
     onCourseClick: (String) -> Unit
 ) {
     val dayCourses = remember(courses, week, dayOfWeek) {
@@ -396,7 +402,7 @@ private fun DayColumn(
             if (course == null) {
                 BlankCell(span = slot.span)
             } else {
-                CourseCell(course, slot, onCourseClick)
+                CourseCell(course, slot, compact, onCourseClick)
             }
         }
     }
@@ -424,16 +430,17 @@ private fun BlankCell(span: Int) {
 private fun CourseCell(
     course: Course,
     slot: DaySlot,
+    compact: Boolean,
     onCourseClick: (String) -> Unit
 ) {
     val blockHeight: Dp = SLOT_HEIGHT * slot.span
     val accent = parseCourseColor(course.colorHex, Origin.Blue)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(blockHeight)
-            .padding(2.dp)
+            .padding(if (compact) 1.dp else 2.dp)
             .clip(shape)
             .background(accent.copy(alpha = 0.15f))
             .border(1.dp, accent.copy(alpha = 0.25f), shape)
@@ -442,23 +449,32 @@ private fun CourseCell(
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
-                    .width(3.dp)
+                    .width(if (compact) 2.dp else 3.dp)
                     .fillMaxHeight()
                     .background(accent)
             )
             Column(
-                modifier = Modifier.padding(start = 5.dp, end = 3.dp, top = 4.dp, bottom = 2.dp)
+                modifier = Modifier.padding(
+                    start = if (compact) 3.dp else 5.dp,
+                    end = if (compact) 1.dp else 3.dp,
+                    top = if (compact) 3.dp else 4.dp,
+                    bottom = 2.dp
+                )
             ) {
                 Text(
                     text = course.courseName,
                     color = Origin.Ink,
-                    fontSize = 12.sp,
+                    fontSize = if (compact) 10.5.sp else 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 14.sp,
-                    maxLines = if (slot.span >= 2) 3 else 2,
+                    lineHeight = if (compact) 11.5.sp else 14.sp,
+                    maxLines = if (compact) {
+                        if (slot.span >= 2) 5 else 4
+                    } else {
+                        if (slot.span >= 2) 3 else 2
+                    },
                     overflow = TextOverflow.Ellipsis
                 )
-                if (slot.span >= 2) {
+                if (!compact && slot.span >= 2) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = course.locationName.ifBlank { slot.periodText },

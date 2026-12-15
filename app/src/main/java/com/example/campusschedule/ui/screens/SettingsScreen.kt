@@ -493,6 +493,12 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Text(
+                    text = "收不到提醒时：vivo/iQOO 请到 系统设置 → 电池 → 后台耗电管理 允许「ff课程表」后台高耗电，并开启自启动；再到 系统设置 → 应用 → ff课程表 → 通知 中确认「上课提醒」的响铃与震动已打开。",
+                    fontSize = 11.sp,
+                    color = Origin.Warm,
+                    lineHeight = 16.sp
+                )
             }
 
             SectionCard(title = "显示与教务") {
