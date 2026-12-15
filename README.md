@@ -3,9 +3,22 @@
 鸿蒙版 `CampusSchedule`（ArkTS + ArkUI）到 Android（Kotlin + Jetpack Compose）的迁移工程，保留应用内基本功能，可独立编译为 APK 真机运行。
 
 - 迁移设计：[docs/迁移设计方案.md](docs/迁移设计方案.md)
+- 界面设计：[docs/界面设计说明.md](docs/界面设计说明.md)（白底蓝调 OriginOS 风格，含设计令牌与截图）
 - 真机测试：[docs/真机测试指南.md](docs/真机测试指南.md)
 - 真实课表导入样例：[samples/import-schedule.json](samples/import-schedule.json)（27 门课，字段与鸿蒙版备份一致）
 - 调试安装包：本地 `dist/CampusSchedule-Android-debug.apk`（9.7 MB，`*.apk` 不入库；执行 `assembleDebug` 自动生成到 `app/build/outputs/apk/debug/`）
+
+## 界面预览
+
+白色为主调、蓝色为辅调的 OriginOS 风格：大圆角白卡、蓝色渐变周次主卡片、课程浅色色块 + 左侧色条、底部悬浮胶囊导航（课表 / 事项 / 设置）。
+
+| 课表 | 设置 | 新增课程 |
+|---|---|---|
+| ![课表](docs/screenshots/schedule.png) | ![设置](docs/screenshots/settings.png) | ![新增课程](docs/screenshots/course_edit.png) |
+
+| 事项 | 导入与导出 |
+|---|---|
+| ![事项](docs/screenshots/tasks.png) | ![导入与导出](docs/screenshots/transfer.png) |
 
 ## 构建验证状态（2026-12-15）
 
@@ -13,7 +26,7 @@
 - 命令：`assembleDebug --no-daemon` → **BUILD SUCCESSFUL**（首次含依赖下载约 4 分钟，增量约 1 分钟）
 - 工程与工具链已整体迁到 F 盘：`F:\安卓课程表开发\CampusSchedule-Android`、`F:\安卓课程表开发\.toolchain`，并已在新的中文路径下重新编译通过（`gradle.properties` 已加 `android.overridePathCheck=true`；中文父目录下 Gradle/AGP 实测可正常出包）
 - 产物：`app/build/outputs/apk/debug/app-debug.apk`（9,896 KB；`dist/` 下有同名副本）
-- **未做真机运行验证**：当前开发机没有连接真机/模拟器，功能层面的 58 条用例见《真机测试指南》第五节
+- **模拟器走查已完成、真机待验证**：已在 Android 17（API 37）模拟器实装运行新版界面，走查首页空态、设置、事项空态、新增课程，并通过系统文件选择器导入 `samples/import-schedule.json`（27 门课）验证课表渲染与周次过滤；通知弹出、锁屏提醒、教务登录抓取等 58 条用例仍需真机/真实账号按《真机测试指南》第五节验证
 - 编译工具链在同级 `..\.toolchain`（JDK 17、Gradle 8.7、Android SDK、Gradle 缓存，约 1.85 GB，安装压缩包已清理），可复用也可删除
 
 ## 已实现功能

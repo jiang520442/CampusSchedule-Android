@@ -13,9 +13,10 @@ object AppConstants {
     val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
     val WEEKDAY_FULL_LABELS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
+    /** 课程色板：白底上更柔和的蓝系为主，搭配少量青/紫/橙/粉便于区分 */
     val COURSE_COLORS = listOf(
-        "#4E8DF5", "#5BC0A8", "#F2A65A", "#B07CE8",
-        "#EB6E8A", "#3FA9F5", "#8FBF4D", "#E0864B"
+        "#3B6CFF", "#39B8A6", "#6E7BFF", "#F2994A",
+        "#F26D85", "#3FA9F5", "#8E7CF5", "#2F9E77"
     )
 
     data class PeriodSlot(

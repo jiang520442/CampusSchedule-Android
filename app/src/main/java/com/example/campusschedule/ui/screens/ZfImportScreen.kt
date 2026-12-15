@@ -11,30 +11,29 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.campusschedule.domain.ZfScheduleParser
 import com.example.campusschedule.model.Course
 import com.example.campusschedule.ui.AppViewModel
+import com.example.campusschedule.ui.components.OriginHeader
+import com.example.campusschedule.ui.components.OriginPrimaryButton
+import com.example.campusschedule.ui.theme.Origin
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -139,8 +143,39 @@ private fun buildInjectScript(): String = """
 })();
 """.trimIndent()
 
+@Composable
+private fun ZfPillButton(
+    text: String,
+    primary: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(23.dp),
+        color = if (primary) Origin.Blue else Color.White,
+        border = if (primary) null else BorderStroke(1.dp, Origin.Line),
+        modifier = modifier.height(46.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = when {
+                    primary && enabled -> Color.White
+                    primary -> Color.White.copy(alpha = 0.6f)
+                    enabled -> Origin.Blue
+                    else -> Origin.Faint
+                }
+            )
+        }
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ZfImportScreen(
     vm: AppViewModel,
@@ -227,65 +262,89 @@ fun ZfImportScreen(
     }
 
     Scaffold(
+        containerColor = Origin.Bg,
         topBar = {
-            TopAppBar(
-                title = { Text("从教务系统导入") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
-                    }
-                }
+            OriginHeader(
+                title = "从教务系统导入",
+                subtitle = "使用学号密码登录后自动识别课表",
+                onBack = onBack
             )
         }
-    ) { padding ->
+    ) { innerPadding ->
         Column(
             modifier = Modifier
-                .padding(padding)
+                .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            // 状态区
-            Column(
+            // 状态条
+            Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 10.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.6f))
             ) {
-                Text(
-                    text = uiState.statusText,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (uiState.errorText.isNotEmpty()) {
-                    Text(
-                        text = uiState.errorText,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                if (uiState.fieldHint.isNotEmpty()) {
-                    Text(
-                        text = "字段: ${uiState.fieldHint}",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(8.dp).clip(CircleShape).background(Origin.Blue)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uiState.statusText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Origin.Ink
+                        )
+                    }
+                    if (uiState.errorText.isNotEmpty()) {
+                        Text(
+                            text = uiState.errorText,
+                            fontSize = 12.sp,
+                            color = Origin.Danger
+                        )
+                    }
+                    if (uiState.fieldHint.isNotEmpty()) {
+                        Text(
+                            text = "字段: ${uiState.fieldHint}",
+                            fontSize = 10.sp,
+                            color = Origin.Sub,
+                            maxLines = 2
+                        )
+                    }
                 }
             }
 
-            // 教务系统 WebView
-            AndroidView(
-                factory = { webView },
+            // 教务系统 WebView，放在圆角白卡里
+            Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
                     .weight(1f)
-            )
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.6f))
+            ) {
+                AndroidView(
+                    factory = { webView },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             // 底部操作区
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 val parsed = uiState.parsedCourses
                 if (parsed == null) {
@@ -293,67 +352,90 @@ fun ZfImportScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(
-                            checked = rememberAccount,
-                            onCheckedChange = { checked ->
+                        Surface(
+                            onClick = {
                                 scope.launch {
-                                    vm.setRememberZfAccount(checked)
-                                    if (!checked) {
+                                    vm.setRememberZfAccount(!rememberAccount)
+                                    if (rememberAccount) {
                                         CookieManager.getInstance().removeAllCookies(null)
                                         CookieManager.getInstance().flush()
                                         webView.clearCache(true)
                                     }
                                 }
+                            },
+                            shape = CircleShape,
+                            color = if (rememberAccount) Origin.Blue else Color.White,
+                            border = BorderStroke(
+                                1.5.dp,
+                                if (rememberAccount) Origin.Blue else Color(0xFFC9D3E3)
+                            ),
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (rememberAccount) {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = "已勾选",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
                             }
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "记住本次导入的账号和密码",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 12.sp,
+                            color = Origin.Sub
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ZfPillButton(
+                            text = "重新识别",
+                            primary = true,
+                            enabled = pageReady,
                             onClick = {
                                 uiState.errorText = ""
                                 uiState.statusText = "正在重新识别…"
                                 injectFetch(webView)
                             },
-                            enabled = pageReady,
                             modifier = Modifier.weight(1f)
-                        ) { Text("重新识别") }
-                        OutlinedButton(
+                        )
+                        ZfPillButton(
+                            text = "重新加载",
+                            primary = false,
+                            enabled = pageReady,
                             onClick = {
                                 uiState.statusText = "已刷新页面"
                                 webView.reload()
                             },
-                            enabled = pageReady,
                             modifier = Modifier.weight(1f)
-                        ) { Text("重新加载") }
+                        )
                     }
                 } else {
                     Text(
                         text = "识别到 ${parsed.size} 条课程记录",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Origin.Blue
                     )
                     val names = parsed.take(5).map { it.courseName }.joinToString("、")
                     Text(
                         text = "$names${if (parsed.size > 5) " 等" else ""}",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Origin.Sub,
                         maxLines = 2
                     )
                     Text(
                         text = "同一门课的多个时段会各自成条；无固定时段的课程（如网络课）不会导入。",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Origin.Faint
                     )
-                    Button(
+                    OriginPrimaryButton(
+                        text = if (importing) "导入中…" else "确认导入",
+                        enabled = !importing,
                         onClick = {
-                            if (importing) return@Button
+                            if (importing) return@OriginPrimaryButton
                             importing = true
                             scope.launch {
                                 try {
@@ -366,13 +448,8 @@ fun ZfImportScreen(
                                     importing = false
                                 }
                             }
-                        },
-                        enabled = !importing,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text(if (importing) "导入中…" else "确认导入") }
+                        }
+                    )
                 }
             }
         }

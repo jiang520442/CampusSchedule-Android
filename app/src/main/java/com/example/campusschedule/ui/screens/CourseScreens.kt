@@ -1,5 +1,6 @@
 package com.example.campusschedule.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,26 +14,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,13 +56,18 @@ import com.example.campusschedule.model.createEmptyCourse
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.ColorDot
 import com.example.campusschedule.ui.components.ConfirmDialog
-import com.example.campusschedule.ui.components.LabelValueRow
+import com.example.campusschedule.ui.components.InfoRow
+import com.example.campusschedule.ui.components.OriginChip
+import com.example.campusschedule.ui.components.OriginHeader
+import com.example.campusschedule.ui.components.OriginPrimaryButton
+import com.example.campusschedule.ui.components.OriginTextField
 import com.example.campusschedule.ui.components.SectionCard
+import com.example.campusschedule.ui.components.SoftTag
 import com.example.campusschedule.ui.components.StepperRow
 import com.example.campusschedule.ui.components.parseCourseColor
+import com.example.campusschedule.ui.theme.Origin
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseDetailScreen(
     vm: AppViewModel,
@@ -80,94 +81,143 @@ fun CourseDetailScreen(
     var showDelete by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = Origin.Bg,
         topBar = {
-            TopAppBar(
-                title = { Text("课程详情") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
-                    }
-                },
+            OriginHeader(
+                title = "课程详情",
+                onBack = onBack,
                 actions = {
                     if (course != null) {
-                        IconButton(onClick = onEdit) {
-                            Icon(Icons.Default.Edit, contentDescription = "编辑")
+                        Surface(
+                            onClick = onEdit,
+                            shape = CircleShape,
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Origin.Line),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "编辑",
+                                    tint = Origin.Blue,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
             )
         }
-    ) { padding ->
+    ) { innerPadding ->
         if (course == null) {
             Column(
                 modifier = Modifier
-                    .padding(padding)
+                    .padding(innerPadding)
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("课程不存在或已被删除")
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onBack) { Text("返回") }
+                Text("课程不存在或已被删除", fontSize = 15.sp, color = Origin.Sub)
+                Spacer(modifier = Modifier.height(16.dp))
+                OriginPrimaryButton(text = "返回", onClick = onBack, modifier = Modifier.width(160.dp))
             }
         } else {
+            val accent = parseCourseColor(course.colorHex, Origin.Blue)
             Column(
                 modifier = Modifier
-                    .padding(padding)
+                    .padding(innerPadding)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    parseCourseColor(course.colorHex, MaterialTheme.colorScheme.primary)
+                // 顶部课程色渐变卡片
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(accent.copy(alpha = 0.24f), Color.White, Color.White)
+                            )
+                        )
+                        .padding(20.dp)
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = course.courseName.take(1),
+                                    color = Color.White,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
-                        )
-                        Spacer(modifier = Modifier.size(10.dp))
-                        Text(
-                            text = course.courseName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = course.courseName,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Origin.Ink,
+                                    lineHeight = 28.sp
+                                )
+                                Text(
+                                    text = scheduleSummary(course),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Origin.Blue,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+                        if (course.teacherName.isNotBlank() || course.locationName.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (course.teacherName.isNotBlank()) {
+                                    SoftTag(
+                                        text = "教师 · ${course.teacherName}",
+                                        container = Color.White.copy(alpha = 0.9f),
+                                        content = Origin.Sub
+                                    )
+                                }
+                                if (course.locationName.isNotBlank()) {
+                                    SoftTag(
+                                        text = "地点 · ${course.locationName}",
+                                        container = Color.White.copy(alpha = 0.9f),
+                                        content = Origin.Sub
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Text(
-                        text = scheduleSummary(course),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
 
                 SectionCard(title = "课程信息") {
-                    LabelValueRow("教师", course.teacherName.ifBlank { "未填写" })
-                    LabelValueRow("地点", course.locationName.ifBlank { "未填写" })
-                    LabelValueRow("星期", dayLabel(course.dayOfWeek))
-                    LabelValueRow("节次", periodRangeLabel(course))
-                    LabelValueRow("时间", courseTimeRangeText(course).ifBlank { "—" })
-                    LabelValueRow("周次", weekRangeLabel(course))
-                    LabelValueRow("单双周", weekTypeLabel(course.weekType))
-                    LabelValueRow("备注", course.remarkText.ifBlank { "无" })
+                    InfoRow("教师", course.teacherName.ifBlank { "未填写" })
+                    InfoRow("地点", course.locationName.ifBlank { "未填写" })
+                    InfoRow("星期", dayLabel(course.dayOfWeek))
+                    InfoRow("节次", periodRangeLabel(course))
+                    InfoRow("时间", courseTimeRangeText(course).ifBlank { "—" })
+                    InfoRow("周次", weekRangeLabel(course))
+                    InfoRow("单双周", weekTypeLabel(course.weekType))
+                    InfoRow("备注", course.remarkText.ifBlank { "无" })
                 }
 
-                Button(
-                    onClick = onEdit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("编辑课程") }
+                OriginPrimaryButton(text = "编辑课程", onClick = onEdit)
 
                 TextButton(
                     onClick = { showDelete = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("删除课程", color = MaterialTheme.colorScheme.error)
+                    Text("删除课程", color = Origin.Danger, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -190,7 +240,6 @@ fun CourseDetailScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseEditScreen(
     vm: AppViewModel,
@@ -228,84 +277,73 @@ fun CourseEditScreen(
     }
 
     Scaffold(
+        containerColor = Origin.Bg,
         topBar = {
-            TopAppBar(
-                title = { Text(if (isNew) "新增课程" else "编辑课程") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
-                    }
-                }
+            OriginHeader(
+                title = if (isNew) "新增课程" else "编辑课程",
+                subtitle = if (isNew) "填写基本信息、上课时间与周次" else "修改后保存会重新校验时间冲突",
+                onBack = onBack
             )
         }
-    ) { padding ->
+    ) { innerPadding ->
         val current = course
         if (!initialized) {
             Box(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize(),
+                modifier = Modifier.padding(innerPadding).fillMaxSize(),
                 contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
+            ) { CircularProgressIndicator(color = Origin.Blue) }
         } else if (loadFailed || current == null) {
             Column(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize(),
+                modifier = Modifier.padding(innerPadding).fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("课程不存在或已被删除")
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onBack) { Text("返回") }
+                Text("课程不存在或已被删除", fontSize = 15.sp, color = Origin.Sub)
+                Spacer(modifier = Modifier.height(16.dp))
+                OriginPrimaryButton(text = "返回", onClick = onBack, modifier = Modifier.width(160.dp))
             }
         } else {
             Column(
                 modifier = Modifier
-                    .padding(padding)
+                    .padding(innerPadding)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .imePadding()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SectionCard(title = "基本信息") {
-                    OutlinedTextField(
+                    OriginTextField(
                         value = current.courseName,
                         onValueChange = { course = current.copy(courseName = it) },
-                        label = { Text("课程名称 *") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "课程名称 *"
                     )
-                    OutlinedTextField(
+                    OriginTextField(
                         value = current.teacherName,
                         onValueChange = { course = current.copy(teacherName = it) },
-                        label = { Text("任课教师") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "任课教师"
                     )
-                    OutlinedTextField(
+                    OriginTextField(
                         value = current.locationName,
                         onValueChange = { course = current.copy(locationName = it) },
-                        label = { Text("上课地点") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "上课地点"
                     )
                 }
 
                 SectionCard(title = "上课时间") {
-                    Text("星期", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("星期", fontSize = 12.sp, color = Origin.Sub)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         for (day in 1..7) {
-                            FilterChip(
+                            OriginChip(
+                                text = dayLabel(day),
                                 selected = current.dayOfWeek == day,
-                                onClick = { course = current.copy(dayOfWeek = day) },
-                                label = { Text(dayLabel(day)) }
+                                onClick = { course = current.copy(dayOfWeek = day) }
                             )
                         }
                     }
@@ -345,11 +383,21 @@ fun CourseEditScreen(
                             course = current.copy(endPeriod = value)
                         }
                     )
-                    Text(
-                        text = "时段：${courseTimeRangeText(current).ifBlank { "—" }}（作息对齐学校 12 节课表）",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Surface(shape = RoundedCornerShape(14.dp), color = Origin.BlueSoft) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("时段", fontSize = 12.sp, color = Origin.Blue)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${courseTimeRangeText(current).ifBlank { "—" }}（作息对齐学校 12 节课表）",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Origin.Blue
+                            )
+                        }
+                    }
                 }
 
                 SectionCard(title = "周次") {
@@ -390,70 +438,73 @@ fun CourseEditScreen(
                             course = current.copy(endWeek = value)
                         }
                     )
-                    Text("单双周", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("单双周", fontSize = 12.sp, color = Origin.Sub)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        OriginChip(
+                            text = "每周",
                             selected = current.weekType == WeekType.EVERY_WEEK,
-                            onClick = { course = current.copy(weekType = WeekType.EVERY_WEEK) },
-                            label = { Text("每周") }
+                            onClick = { course = current.copy(weekType = WeekType.EVERY_WEEK) }
                         )
-                        FilterChip(
+                        OriginChip(
+                            text = "单周",
                             selected = current.weekType == WeekType.ODD_WEEK,
-                            onClick = { course = current.copy(weekType = WeekType.ODD_WEEK) },
-                            label = { Text("单周") }
+                            onClick = { course = current.copy(weekType = WeekType.ODD_WEEK) }
                         )
-                        FilterChip(
+                        OriginChip(
+                            text = "双周",
                             selected = current.weekType == WeekType.EVEN_WEEK,
-                            onClick = { course = current.copy(weekType = WeekType.EVEN_WEEK) },
-                            label = { Text("双周") }
+                            onClick = { course = current.copy(weekType = WeekType.EVEN_WEEK) }
                         )
                     }
-                    OutlinedTextField(
+                    OriginTextField(
                         value = current.weekSetText,
                         onValueChange = { course = current.copy(weekSetText = it) },
-                        label = { Text("离散周次（可选）") },
-                        placeholder = { Text("如 1-5,7-18") },
-                        supportingText = { Text("留空按起止周；填写后优先使用，支持区间写法，保存时展开为具体周次") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "离散周次（可选）",
+                        placeholder = "如 1-5,7-18",
+                        hint = "留空按起止周；填写后优先使用，支持区间写法，保存时展开为具体周次"
                     )
                 }
 
                 SectionCard(title = "颜色与备注") {
+                    Text("课程颜色", fontSize = 12.sp, color = Origin.Sub)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         for (hex in AppConstants.COURSE_COLORS) {
                             ColorDot(
-                                color = parseCourseColor(hex, MaterialTheme.colorScheme.primary),
+                                color = parseCourseColor(hex, Origin.Blue),
                                 selected = current.colorHex.equals(hex, ignoreCase = true),
                                 onClick = { course = current.copy(colorHex = hex) }
                             )
                         }
                     }
-                    OutlinedTextField(
+                    OriginTextField(
                         value = current.remarkText,
                         onValueChange = { course = current.copy(remarkText = it) },
-                        label = { Text("备注") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = "备注",
+                        singleLine = false,
+                        minLines = 2
                     )
                 }
 
                 if (errorMsg.isNotEmpty()) {
                     Text(
                         text = errorMsg,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
+                        color = Origin.Danger,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
-                Button(
+                OriginPrimaryButton(
+                    text = if (saving) "保存中…" else "保存课程",
+                    enabled = !saving,
                     onClick = {
-                        if (saving) return@Button
+                        if (saving) return@OriginPrimaryButton
                         saving = true
                         errorMsg = ""
                         scope.launch {
@@ -465,13 +516,8 @@ fun CourseEditScreen(
                                 onBack()
                             }
                         }
-                    },
-                    enabled = !saving,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text(if (saving) "保存中…" else "保存课程") }
+                    }
+                )
             }
         }
     }

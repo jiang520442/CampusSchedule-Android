@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -25,6 +26,11 @@ import com.example.campusschedule.ui.theme.CampusTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.parseColor("#F5F7FB")
+        window.navigationBarColor = android.graphics.Color.parseColor("#F5F7FB")
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
         setContent {
             CampusTheme {
                 AppRoot()
@@ -44,14 +50,23 @@ fun AppRoot() {
     val navController = rememberNavController()
     val vm: AppViewModel = viewModel()
 
+    // 底部胶囊导航的顶层三个页面之间切换：保留 schedule 为栈底，切换时保存/恢复各页状态
+    val switchTopLevel: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo("schedule") { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     NavHost(navController = navController, startDestination = "schedule") {
         composable("schedule") {
             ScheduleScreen(
                 vm = vm,
                 onAddCourse = { navController.navigate("course_edit/new") },
                 onCourseClick = { courseId -> navController.navigate("course_detail/$courseId") },
-                onOpenTasks = { navController.navigate("tasks") },
-                onOpenSettings = { navController.navigate("settings") }
+                onOpenTasks = { switchTopLevel("tasks") },
+                onOpenSettings = { switchTopLevel("settings") }
             )
         }
         composable(
@@ -80,7 +95,8 @@ fun AppRoot() {
         composable("tasks") {
             TaskCenterScreen(
                 vm = vm,
-                onBack = { navController.popBackStack() },
+                onOpenSchedule = { switchTopLevel("schedule") },
+                onOpenSettings = { switchTopLevel("settings") },
                 onAdd = { navController.navigate("task_edit/new") },
                 onEdit = { taskId -> navController.navigate("task_edit/$taskId") }
             )
@@ -99,7 +115,8 @@ fun AppRoot() {
         composable("settings") {
             SettingsScreen(
                 vm = vm,
-                onBack = { navController.popBackStack() },
+                onOpenSchedule = { switchTopLevel("schedule") },
+                onOpenTasks = { switchTopLevel("tasks") },
                 onOpenTransfer = { navController.navigate("transfer") },
                 onOpenAbout = { navController.navigate("about") }
             )
