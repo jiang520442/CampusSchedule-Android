@@ -77,7 +77,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val existing = app.courseRepo.listAll()
-        val conflict = ScheduleRules.findConflictCourse(normalized, existing)
+        // 只比较当前教学周及以后：已结课的旧周次不再造成冲突误报
+        val currentWeek = ScheduleRules.resolveTeachingWeek(
+            app.settingsStore.config.first(),
+            System.currentTimeMillis()
+        )
+        val conflict = ScheduleRules.findConflictCourse(normalized, existing, fromWeek = currentWeek)
         if (conflict != null) return "与「${conflict.courseName}」时间冲突，请调整后再保存"
 
         val toSave = if (normalized.courseId.isBlank()) {

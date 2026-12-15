@@ -153,25 +153,28 @@ object ScheduleRules {
         return a == b
     }
 
-    private fun isWeekRangeOverlapped(a: Course, b: Course): Boolean {
+    private fun isWeekRangeOverlapped(a: Course, b: Course, fromWeek: Int): Boolean {
         if (!isWeekTypeCompatible(a.weekType, b.weekType)) return false
         val aWeeks = expandCourseWeeks(a)
         val bWeeks = expandCourseWeeks(b)
-        return aWeeks.any { week -> bWeeks.contains(week) }
+        // 只比较 fromWeek（当前教学周）及以后：已经上完的周次不再算冲突
+        return aWeeks.any { week -> week >= fromWeek && bWeeks.contains(week) }
     }
 
     /**
-     * 时间冲突检测：同一天 + 节次区间重叠 + 周次集合有交集。
+     * 时间冲突检测：同一天 + 节次区间重叠 + 周次集合在 [fromWeek, ∞) 内有交集。
+     * fromWeek 传当前教学周：学期中后期新增/编辑课程时，不会再被早已结课的课程误拦。
      * 返回冲突课程；无冲突返回 null。
      */
-    fun findConflictCourse(candidate: Course, existing: List<Course>): Course? {
+    fun findConflictCourse(candidate: Course, existing: List<Course>, fromWeek: Int = 1): Course? {
+        val minWeek = fromWeek.coerceAtLeast(1)
         for (other in existing) {
             if (other.courseId == candidate.courseId) continue
             if (other.dayOfWeek != candidate.dayOfWeek) continue
             val periodOverlap = candidate.startPeriod <= other.endPeriod &&
                 other.startPeriod <= candidate.endPeriod
             if (!periodOverlap) continue
-            if (isWeekRangeOverlapped(candidate, other)) return other
+            if (isWeekRangeOverlapped(candidate, other, minWeek)) return other
         }
         return null
     }
