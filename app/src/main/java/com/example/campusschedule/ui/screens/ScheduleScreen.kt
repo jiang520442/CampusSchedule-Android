@@ -57,7 +57,10 @@ import com.example.campusschedule.ui.theme.Origin
 import java.time.LocalDate
 
 private val SLOT_HEIGHT = 62.dp
-private val TIME_COL_WIDTH = 32.dp
+
+/** 左侧节次时间列：加宽并内缩，时间不再贴卡片边缘；右侧主体列宽几乎不变 */
+private val TIME_COL_WIDTH = 44.dp
+private val TIME_COL_INSET = 8.dp
 
 /** 某天拍平后的槽位：course 为 null 是空白占位 */
 private data class DaySlot(
@@ -256,7 +259,7 @@ fun ScheduleScreen(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                        .padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
                         .fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = Origin.Card,
@@ -268,7 +271,7 @@ fun ScheduleScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 9.dp, bottom = 4.dp, start = 2.dp, end = 4.dp),
+                                .padding(top = 9.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Spacer(modifier = Modifier.width(TIME_COL_WIDTH))
@@ -313,7 +316,7 @@ fun ScheduleScreen(
                             Column(
                                 modifier = Modifier
                                     .width(TIME_COL_WIDTH)
-                                    .padding(top = 2.dp)
+                                    .padding(start = TIME_COL_INSET, top = 2.dp)
                             ) {
                                 for (period in 1..AppConstants.PERIODS_PER_DAY) {
                                     Column(
@@ -329,8 +332,10 @@ fun ScheduleScreen(
                                         )
                                         Text(
                                             periodStartTimeLabel(period),
-                                            fontSize = 8.sp,
-                                            color = Origin.Faint
+                                            fontSize = 9.sp,
+                                            color = Origin.Faint,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
