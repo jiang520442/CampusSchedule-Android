@@ -1,4 +1,4 @@
-# 校园课程表 · Android 版（CampusSchedule-Android）
+# ff课程表 · Android 版（CampusSchedule-Android）
 
 鸿蒙版 `CampusSchedule`（ArkTS + ArkUI）到 Android（Kotlin + Jetpack Compose）的迁移工程，保留应用内基本功能，可独立编译为 APK 真机运行。
 
@@ -75,4 +75,5 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 - `applicationId` / `namespace`：`com.example.campusschedule`
 - `minSdk 26`，`compileSdk / targetSdk 34`，`versionName 1.0.0`
-- 应用名：课程表（非学校官方应用）
+- 应用名：ff课程表（非学校官方应用）
+- 图标：深蓝渐变底 + 白色日历图形（自适应图标：`ic_launcher_foreground` 多密度 PNG + 背景色 `#375079`，另附 48–192px 遗留方形/圆形 PNG）

@@ -387,7 +387,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         Text("课", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     Spacer(modifier = Modifier.height(14.dp))
-                    Text("课程表", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("ff课程表", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(
                         text = "Android 版 1.0.0 · Kotlin + Jetpack Compose",
                         fontSize = 13.sp,
