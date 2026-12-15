@@ -29,7 +29,7 @@
 - 工程与工具链已整体迁到 F 盘：`F:\安卓课程表开发\CampusSchedule-Android`、`F:\安卓课程表开发\.toolchain`，并已在新的中文路径下重新编译通过（`gradle.properties` 已加 `android.overridePathCheck=true`；中文父目录下 Gradle/AGP 实测可正常出包）
 - 产物：`app/build/outputs/apk/debug/app-debug.apk`（9,896 KB；`dist/` 下有同名副本）
 - **模拟器走查已完成、真机待验证**：已在 Android 17（API 37）模拟器实装运行新版界面，走查首页空态、设置、事项空态、新增课程，并通过系统文件选择器导入 `samples/import-schedule.json`（27 门课）验证课表渲染与周次过滤；通知弹出、锁屏提醒、教务登录抓取等 58 条用例仍需真机/真实账号按《真机测试指南》第五节验证
-- 编译工具链在同级 `..\.toolchain`（JDK 17、Gradle 8.7、Android SDK、Gradle 缓存，约 1.85 GB，安装压缩包已清理），可复用也可删除
+- 编译工具链在同级 `..\.toolchain`（JDK 17、Gradle 8.7、Android SDK、Gradle 缓存，以及从 C 盘迁来的 8.17 GB API 37.2 预览系统镜像 `android-sdk\system-images\android-37.2`，合计约 10.1 GB；C 盘 SDK 原路径通过目录联接指向此处，不占 C 盘空间），可复用也可整体删除
 
 ## 已实现功能
 
