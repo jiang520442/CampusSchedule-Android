@@ -1,0 +1,89 @@
+package com.example.campusschedule.model
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+/** 单双周类型（与鸿蒙版 weekType 数值保持一致，备份 JSON 可直接互通） */
+object WeekType {
+    const val EVERY_WEEK = 0
+    const val ODD_WEEK = 1
+    const val EVEN_WEEK = 2
+}
+
+/** 事项类型 */
+object TaskKind {
+    const val HOMEWORK = 0
+    const val EXAM = 1
+}
+
+/** 课程实体，对应表 course。字段名与鸿蒙版备份 JSON 完全一致 */
+@Entity(tableName = "course")
+data class Course(
+    @PrimaryKey val courseId: String = "",
+    val courseName: String = "",
+    val teacherName: String = "",
+    val locationName: String = "",
+    /** 星期 1-7 */
+    val dayOfWeek: Int = 1,
+    /** 起始节次 1-12 */
+    val startPeriod: Int = 1,
+    val endPeriod: Int = 2,
+    val startWeek: Int = 1,
+    val endWeek: Int = 16,
+    /** 离散周次集合，逗号分隔，如 "1,2,3,5,7"；非空时优先于 startWeek~endWeek */
+    val weekSetText: String = "",
+    val weekType: Int = WeekType.EVERY_WEEK,
+    val colorHex: String = "#4E8DF5",
+    val remarkText: String = ""
+)
+
+/** 作业 / 考试事项实体，对应表 campus_task */
+@Entity(tableName = "campus_task")
+data class CampusTaskItem(
+    @PrimaryKey val taskId: String = "",
+    val taskTitle: String = "",
+    val taskKind: Int = TaskKind.HOMEWORK,
+    val relatedCourseId: String = "",
+    val relatedCourseName: String = "",
+    val dueAtMs: Long = 0L,
+    val isDone: Boolean = false,
+    val remarkText: String = ""
+)
+
+/** 学期与偏好配置（存 DataStore） */
+data class SemesterConfig(
+    val semesterName: String = "本学期",
+    /** 开学第一天 00:00 的时间戳 */
+    val startDateMs: Long = 0L,
+    val totalWeeks: Int = 20,
+    val remindEnabled: Boolean = true,
+    val remindAheadMinutes: Int = 15,
+    val showWeekend: Boolean = true
+)
+
+fun createEmptyCourse(defaultColor: String): Course = Course(
+    courseId = "",
+    courseName = "",
+    teacherName = "",
+    locationName = "",
+    dayOfWeek = 1,
+    startPeriod = 1,
+    endPeriod = 2,
+    startWeek = 1,
+    endWeek = 16,
+    weekSetText = "",
+    weekType = WeekType.EVERY_WEEK,
+    colorHex = defaultColor,
+    remarkText = ""
+)
+
+fun createEmptyTask(nowMs: Long): CampusTaskItem = CampusTaskItem(
+    taskId = "",
+    taskTitle = "",
+    taskKind = TaskKind.HOMEWORK,
+    relatedCourseId = "",
+    relatedCourseName = "",
+    dueAtMs = nowMs + 24 * 60 * 60 * 1000L,
+    isDone = false,
+    remarkText = ""
+)

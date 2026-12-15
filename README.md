@@ -1,0 +1,64 @@
+# 校园课程表 · Android 版（CampusSchedule-Android）
+
+鸿蒙版 `CampusSchedule`（ArkTS + ArkUI）到 Android（Kotlin + Jetpack Compose）的迁移工程，保留应用内基本功能，可独立编译为 APK 真机运行。
+
+- 迁移设计：[docs/迁移设计方案.md](docs/迁移设计方案.md)
+- 真机测试：[docs/真机测试指南.md](docs/真机测试指南.md)
+- 真实课表导入样例：[samples/import-schedule.json](samples/import-schedule.json)（27 门课，字段与鸿蒙版备份一致）
+- 调试安装包：本地 `dist/CampusSchedule-Android-debug.apk`（9.7 MB，`*.apk` 不入库；执行 `assembleDebug` 自动生成到 `app/build/outputs/apk/debug/`）
+
+## 构建验证状态（2026-12-15）
+
+- 已真实编译通过：JDK 17（Temurin 17.0.21.1）+ Gradle 8.7 + AGP 8.5.2 + Kotlin 1.9.24 + KSP 1.9.24-1.0.20 + Compose BOM 2024.06.00 + Room 2.6.1，Android SDK Platform 34 / Build-Tools 34.0.0
+- 命令：`assembleDebug --no-daemon` → **BUILD SUCCESSFUL**（首次含依赖下载约 4 分钟，增量约 1 分钟）
+- 工程与工具链已整体迁到 F 盘：`F:\安卓课程表开发\CampusSchedule-Android`、`F:\安卓课程表开发\.toolchain`，并已在新的中文路径下重新编译通过（`gradle.properties` 已加 `android.overridePathCheck=true`；中文父目录下 Gradle/AGP 实测可正常出包）
+- 产物：`app/build/outputs/apk/debug/app-debug.apk`（9,896 KB；`dist/` 下有同名副本）
+- **未做真机运行验证**：当前开发机没有连接真机/模拟器，功能层面的 58 条用例见《真机测试指南》第五节
+- 编译工具链在同级 `..\.toolchain`（JDK 17、Gradle 8.7、Android SDK、Gradle 缓存，约 1.85 GB，安装压缩包已清理），可复用也可删除
+
+## 已实现功能
+
+- 周课表：切周、回到本周、今天高亮、周末开关、单双周、离散周次（支持 `1-5,7-18` 区间）
+- 课程：新增 / 编辑 / 详情 / 删除，时间冲突检测（同天 + 节次重叠 + 周次交集）
+- 教务导入：应用内 WebView 登录正方 jwglxt 9.0（jw.unn.edu.cn），注入 JS 抓 `xskbcx_cxXsgrkb.html`，预览后事务整表替换；默认不保存账密
+- 作业与考试：分类筛选、截止倒计时、完成勾选分组、关联课程、删除
+- 课前提醒：AlarmManager 链式单闹钟 + 通知；只提醒当前教学周实际开课，单双周与结课后不误响；开机/更新/改时区自动重排
+- 数据：Room 双表（course / campus_task）+ DataStore；JSON 备份导出（文件 + 剪贴板）、文件 / 剪贴板 / 教务导入，均支持预览与二次确认；兼容鸿蒙版旧备份
+- 学期设置：学期名称、开学第一天（自动对齐所在自然周周一）、总周数、当前周推算、提前提醒分钟、周末开关、记住教务账密、清空数据（同步取消提醒）
+- 关于与隐私说明页
+
+未做：桌面小组件（对应鸿蒙版 FR-07，原版也未实现）、端侧 PDF/xlsx 解析、WebView 域名白名单、自动化测试。
+
+## 环境要求
+
+- Android Studio（Ladybug 2024.2 或更新，自带 JDK 17 与 Android SDK）
+- JDK 17（命令行构建时用；**不要用 DevEco Studio 的 JBR 25**）
+- Android SDK Platform 34、Build-Tools 34.0.0、Platform-Tools
+- 真机 Android 8.0（API 26）及以上
+
+## 快速开始（Android Studio）
+
+1. Android Studio → **File → Open** → 选择子目录 `F:\安卓课程表开发\CampusSchedule-Android`。**不要打开父目录 `F:\安卓课程表开发`**：父目录不是 Gradle 工程，打开后没有 Run 配置、无法运行（详见《真机测试指南》第九节）。
+2. 等待 Gradle Sync（首次会下载 Gradle 8.7 与依赖；wrapper 与仓库已改为国内镜像）
+3. 菜单 **Build → Build Bundle(s) / APK(s) → Build APK(s)**
+4. 连接开启 USB 调试的真机，点工具栏 **Run ▶**；或安装产物：
+   `app/build/outputs/apk/debug/app-debug.apk`
+
+## 快速开始（命令行 / 已装 Android SDK）
+
+```bat
+set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
+set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+gradlew.bat assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+本机同时装了 DevEco Studio 时，请务必显式设置 `JAVA_HOME` 为 Android Studio 的 `jbr`（JDK 17/21），不要把 DevEco 的 `jbr`（JDK 25）用作 `JAVA_HOME`。
+
+> 本机 Android Studio 2026.2.3 自带 JBR 25，Gradle 8.7 不支持；工程已在 `gradle.properties` 用 `org.gradle.java.home` 固定到同级 `.toolchain` 的 JDK 17（已实测 JBR 25 启动 wrapper 仍会切到 JDK 17 并构建成功）。若 Studio Sync 仍报 JDK 版本错误，在 Settings → Build Tools → Gradle → Gradle JDK 手动添加该 JDK 17。`local.properties` 已指向 `.toolchain\android-sdk`（Platform 34），模拟器 AVD 已迁到 `F:\Android\avd`（C 盘只剩 4 GB，放不下 12 GB 的 userdata）；原 `Medium Phone` 用的 16KB 页大小预览镜像会 zygote 循环崩溃，请改选新建的 `Medium Phone 37 (可用)`（API 37.0 普通镜像，冷启动约 2 分钟，已实测 `sys.boot_completed=1`）。
+
+## 包名与版本
+
+- `applicationId` / `namespace`：`com.example.campusschedule`
+- `minSdk 26`，`compileSdk / targetSdk 34`，`versionName 1.0.0`
+- 应用名：课程表（非学校官方应用）
