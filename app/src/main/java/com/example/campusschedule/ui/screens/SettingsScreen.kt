@@ -177,6 +177,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit
 ) {
     val config by vm.config.collectAsState()
+    val tasks by vm.tasks.collectAsState()
+    val pendingTotal = tasks.count { !it.isDone }
     val rememberZf by vm.rememberZfAccount.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -219,6 +221,7 @@ fun SettingsScreen(
         bottomBar = {
             OriginDock(
                 selected = 2,
+                badgeCount = pendingTotal,
                 onSelect = { index ->
                     when (index) {
                         0 -> onOpenSchedule()
@@ -495,7 +498,7 @@ fun SettingsScreen(
             SectionCard(title = "显示与教务") {
                 ToggleRow(
                     title = "课表显示周末",
-                    subtitle = "关闭后只显示周一到周五",
+                    subtitle = "关闭后课表首页只显示周一到周五（该开关已从课表页移到此处，保存后生效）",
                     checked = current.showWeekend,
                     onCheckedChange = { draft = current.copy(showWeekend = it) }
                 )

@@ -120,6 +120,7 @@ fun TaskCenterScreen(
         bottomBar = {
             OriginDock(
                 selected = 1,
+                badgeCount = pendingTotal,
                 onSelect = { index ->
                     when (index) {
                         0 -> onOpenSchedule()

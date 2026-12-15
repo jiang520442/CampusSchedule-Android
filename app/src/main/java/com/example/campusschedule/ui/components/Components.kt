@@ -69,13 +69,19 @@ fun OriginHeader(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+            .padding(
+                start = 20.dp,
+                end = 20.dp,
+                top = if (compact) 6.dp else 12.dp,
+                bottom = if (compact) 4.dp else 8.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
@@ -101,17 +107,19 @@ fun OriginHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 26.sp,
+                fontSize = if (compact) 24.sp else 26.sp,
                 fontWeight = FontWeight.Bold,
                 color = Origin.Ink,
-                lineHeight = 32.sp
+                lineHeight = if (compact) 28.sp else 32.sp
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
                     color = Origin.Sub,
-                    modifier = Modifier.padding(top = 2.dp)
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 1.dp)
                 )
             }
         }
@@ -474,9 +482,9 @@ fun EmptyStateCard(
     }
 }
 
-/** 底部悬浮胶囊导航栏（课表 / 事项 / 设置） */
+/** 底部悬浮胶囊导航栏（课表 / 事项 / 设置）；badgeCount 为事项待完成数，显示在「事项」旁 */
 @Composable
-fun OriginDock(selected: Int, onSelect: (Int) -> Unit) {
+fun OriginDock(selected: Int, onSelect: (Int) -> Unit, badgeCount: Int = 0) {
     val items = listOf(
         Triple<ImageVector, String, Int>(Icons.Default.Home, "课表", 0),
         Triple<ImageVector, String, Int>(Icons.AutoMirrored.Filled.List, "事项", 1),
@@ -518,6 +526,25 @@ fun OriginDock(selected: Int, onSelect: (Int) -> Unit) {
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (isSelected) Origin.Blue else Origin.Sub
                     )
+                    if (index == 1 && badgeCount > 0) {
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) Origin.Blue else Origin.BlueSoft)
+                                .padding(horizontal = 5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (badgeCount > 99) "99+" else "$badgeCount",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSelected) Color.White else Origin.Blue,
+                                lineHeight = 12.sp
+                            )
+                        }
+                    }
                 }
             }
         }
