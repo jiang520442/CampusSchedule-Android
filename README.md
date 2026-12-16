@@ -8,7 +8,15 @@
 - 提醒实测：[docs/提醒实测记录-2026-12-15.md](docs/提醒实测记录-2026-12-15.md)（模拟器熄屏准点触发 / 自动排下一条 / 点击通知回应用）
 - 真机调试：[docs/真机调试记录-2026-12-15.md](docs/真机调试记录-2026-12-15.md)（iQOO Neo9 / Android 17：360dp 窄屏适配、vivo 后台冻结与白名单、16:05 提醒复测）
 - 真实课表导入样例：[samples/import-schedule.json](samples/import-schedule.json)（27 门课，字段与鸿蒙版备份一致）
-- 调试安装包：本地 `dist/CampusSchedule-Android-debug.apk`（9.7 MB，`*.apk` 不入库；执行 `assembleDebug` 自动生成到 `app/build/outputs/apk/debug/`）
+- 下载安装包：[GitHub Releases · v1.0.0-debug](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug)（APK 10.06 MB + zip 9.42 MB；本地 `dist/CampusSchedule-Android-debug.apk` 保留，`*.apk` 不入库）
+
+## 下载安装
+
+- Releases 页面：<https://github.com/jiang520442/CampusSchedule-Android/releases>
+- 直接下载 APK：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.0.0-debug/ff-campus-schedule-v1.0.0-debug.apk>
+- 备用 zip（微信/QQ 传输若拦截 APK 时用）：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.0.0-debug/ff-campus-schedule-v1.0.0-debug.zip>
+- 包信息：debug 测试包，`com.example.campusschedule`，versionName 1.0.0，Android 8.0+；SHA256 `670211DD0E295398B843091476C93957EC2B2D15E3D648AE186EB82925B1DFFE`
+- 安装后请在设置页授予通知权限、允许精确闹钟，并把「上课提醒」的响铃/震动打开；vivo/iQOO 还需在电池后台耗电管理里允许后台高耗电与自启动。
 
 ## 界面预览
 
