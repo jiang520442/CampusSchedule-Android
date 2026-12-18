@@ -3,6 +3,7 @@ package com.example.campusschedule.ui.screens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -482,9 +483,9 @@ private fun TermPill(
 
 /**
  * 学年折叠面板：
- * - 折叠时是一张单行紧凑卡片（28dp 左右），标题旁直接显示该学年已选学期摘要；
+ * - 折叠时是一张单行紧凑卡片（约 28dp），整张卡片就是标题行，标题旁直接显示该学年已选学期摘要；
  * - 展开时同一张卡片展开为面板，标题行下方内嵌浅色抽屉，横向排列该学年的学期胶囊；
- * - 包含当前所选学期的学年用蓝色描边与浅蓝标题行标识。
+ * - 包含当前所选学期的学年用蓝色描边与浅蓝标题带标识，蓝色带直接铺满整张卡片（无白边）。
  */
 @Composable
 private fun YearAccordionPanel(
@@ -496,83 +497,68 @@ private fun YearAccordionPanel(
     onToggle: () -> Unit,
     onSelectTerm: (TermTab) -> Unit
 ) {
-    val expandedShape = RoundedCornerShape(16.dp)
-    val collapsedShape = RoundedCornerShape(12.dp)
-    val cardShape = if (expanded) expandedShape else collapsedShape
-    // 标题行背景与外层卡片同宽同圆角，蓝色高亮带可完整铺满卡片顶部，不留白边
-    val headerShape = if (expanded) {
-        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    } else {
-        collapsedShape
-    }
+    val cardShape = RoundedCornerShape(if (expanded) 16.dp else 12.dp)
+    val headerBackground = if (containsActive) Origin.BlueSoft else Origin.Card
+    // 外层 Surface 只负责卡片底色、描边与阴影；标题行自行绘制背景并铺满整宽整高。
+    // 不用可点击 Surface：Material3 会给它加 48dp 最小触控高度，导致蓝带上下露出白边。
     Surface(
         shape = cardShape,
         color = Origin.Card,
         shadowElevation = if (expanded) 2.dp else 0.dp,
         border = BorderStroke(
             1.dp,
-            when {
-                expanded && containsActive -> Origin.Blue.copy(alpha = 0.38f)
-                expanded -> Origin.Line
-                containsActive -> Origin.BlueSoft2
-                else -> Origin.Line
-            }
+            if (containsActive) Origin.Blue.copy(alpha = 0.30f) else Origin.Line
         ),
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
     ) {
-        Column {
-            Surface(
-                onClick = onToggle,
-                shape = headerShape,
-                color = if (containsActive) Origin.BlueSoft else Origin.Card,
-                modifier = Modifier.fillMaxWidth()
+        Column(modifier = Modifier.clip(cardShape)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(headerBackground)
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = section.yearLabel,
-                            fontSize = 14.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (containsActive) Origin.Blue else Origin.Ink,
-                            maxLines = 1
-                        )
-                        if (containsActive && activeTab != null) {
-                            Text(
-                                text = "· ${activeTab.shortLabel} · $termCountText",
-                                fontSize = 11.sp,
-                                color = Origin.Blue.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 6.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (expanded) "收起 ▴" else "展开 ▾",
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (containsActive) Origin.Blue else Origin.Sub
+                        text = section.yearLabel,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (containsActive) Origin.Blue else Origin.Ink,
+                        maxLines = 1
                     )
+                    if (containsActive && activeTab != null) {
+                        Text(
+                            text = "· ${activeTab.shortLabel} · $termCountText",
+                            fontSize = 11.sp,
+                            color = Origin.Blue.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (expanded) "收起 ▴" else "展开 ▾",
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (containsActive) Origin.Blue else Origin.Sub
+                )
             }
             if (expanded) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)
+                        .padding(start = 6.dp, end = 6.dp, top = 3.dp, bottom = 6.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Origin.Track.copy(alpha = 0.55f))
                         .horizontalScroll(rememberScrollState())
