@@ -1,5 +1,6 @@
 package com.example.campusschedule.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -449,7 +450,7 @@ private fun EmptyTermCard(
     }
 }
 
-/** 紧凑学期胶囊（用于学年展开后的学期切换，比通用 OriginChip 更矮） */
+/** 紧凑学期胶囊（学年展开面板内的学期切换；白底细边，选中蓝底白字） */
 @Composable
 private fun TermPill(
     text: String,
@@ -459,7 +460,8 @@ private fun TermPill(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (selected) Origin.Blue else Origin.Track,
+        color = if (selected) Origin.Blue else Origin.Card,
+        border = if (selected) null else BorderStroke(1.dp, Origin.Line),
         modifier = Modifier.height(28.dp)
     ) {
         Box(
@@ -474,6 +476,115 @@ private fun TermPill(
                 color = if (selected) Color.White else Origin.Sub,
                 maxLines = 1
             )
+        }
+    }
+}
+
+/**
+ * 学年折叠面板：
+ * - 折叠时是一张单行紧凑卡片（28dp 左右），标题旁直接显示该学年已选学期摘要；
+ * - 展开时同一张卡片展开为面板，标题行下方内嵌浅色抽屉，横向排列该学年的学期胶囊；
+ * - 包含当前所选学期的学年用蓝色描边与浅蓝标题行标识。
+ */
+@Composable
+private fun YearAccordionPanel(
+    section: YearSection,
+    expanded: Boolean,
+    containsActive: Boolean,
+    activeTab: TermTab?,
+    termCountText: String,
+    onToggle: () -> Unit,
+    onSelectTerm: (TermTab) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(if (expanded) 16.dp else 12.dp),
+        color = Origin.Card,
+        shadowElevation = if (expanded) 2.dp else 0.dp,
+        border = BorderStroke(
+            1.dp,
+            when {
+                expanded && containsActive -> Origin.Blue.copy(alpha = 0.38f)
+                expanded -> Origin.Line
+                containsActive -> Origin.BlueSoft2
+                else -> Origin.Line
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize()
+    ) {
+        Column {
+            Surface(
+                onClick = onToggle,
+                shape = if (expanded) {
+                    RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                } else {
+                    RoundedCornerShape(11.dp)
+                },
+                color = if (containsActive) Origin.BlueSoft else Origin.Card,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = section.yearLabel,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (containsActive) Origin.Blue else Origin.Ink,
+                            maxLines = 1
+                        )
+                        if (containsActive && activeTab != null) {
+                            Text(
+                                text = "· ${activeTab.shortLabel} · $termCountText",
+                                fontSize = 11.sp,
+                                color = Origin.Blue.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 6.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (expanded) "收起 ▴" else "展开 ▾",
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (containsActive) Origin.Blue else Origin.Sub
+                    )
+                }
+            }
+            if (expanded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Origin.Track.copy(alpha = 0.55f))
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (term in section.terms) {
+                        TermPill(
+                            text = if (term.grades.isEmpty()) "${term.shortLabel} · 暂无"
+                            else "${term.shortLabel} · ${term.grades.size}",
+                            selected = term.key == activeTab?.key,
+                            onClick = { onSelectTerm(term) }
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -544,96 +655,28 @@ fun GradesScreen(
                 .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 学年 / 学期选择：学年按键保持单行紧凑（高度约为原来一半），可收起和展开对应学期胶囊
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Origin.Card,
-                shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.7f)),
-                modifier = Modifier.fillMaxWidth()
+            // 学年折叠面板：每个学年独立成卡，折叠时单行紧凑，展开时卡片内嵌学期胶囊抽屉
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    for (section in yearSections) {
-                        val isExpanded = expandedYear == section.yearLabel
-                        val containsActive = section.terms.any { it.key == activeTab?.key }
-                        Surface(
-                            onClick = {
-                                expandedYear = if (isExpanded) "" else section.yearLabel
-                            },
-                            shape = RoundedCornerShape(11.dp),
-                            color = if (containsActive) Origin.BlueSoft else Origin.Field,
-                            border = BorderStroke(
-                                1.dp,
-                                if (containsActive) Origin.BlueSoft2 else Origin.Line
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 11.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = section.yearLabel,
-                                        fontSize = 14.sp,
-                                        lineHeight = 18.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (containsActive) Origin.Blue else Origin.Ink,
-                                        maxLines = 1
-                                    )
-                                    if (containsActive && activeTab != null) {
-                                        val countText = if (termGrades.isEmpty()) "暂无成绩" else "${termGrades.size} 门"
-                                        Text(
-                                            text = "· ${activeTab.shortLabel} · $countText",
-                                            fontSize = 11.sp,
-                                            color = Origin.Blue.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(start = 6.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isExpanded) "收起 ▴" else "展开 ▾",
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (containsActive) Origin.Blue else Origin.Sub
-                                )
-                            }
+                val termCountText = if (termGrades.isEmpty()) "暂无成绩" else "${termGrades.size} 门"
+                for (section in yearSections) {
+                    YearAccordionPanel(
+                        section = section,
+                        expanded = expandedYear == section.yearLabel,
+                        containsActive = section.terms.any { it.key == activeTab?.key },
+                        activeTab = activeTab,
+                        termCountText = termCountText,
+                        onToggle = {
+                            expandedYear = if (expandedYear == section.yearLabel) "" else section.yearLabel
+                        },
+                        onSelectTerm = { term ->
+                            selectedTermKey = term.key
+                            filter = 0
+                            expandedYear = section.yearLabel
                         }
-                        if (isExpanded) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(start = 4.dp, end = 4.dp, top = 1.dp, bottom = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                for (term in section.terms) {
-                                    TermPill(
-                                        text = if (term.grades.isEmpty()) "${term.shortLabel} · 暂无"
-                                        else "${term.shortLabel} · ${term.grades.size}",
-                                        selected = term.key == activeTab?.key,
-                                        onClick = {
-                                            selectedTermKey = term.key
-                                            filter = 0
-                                            expandedYear = section.yearLabel
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
             }
 
