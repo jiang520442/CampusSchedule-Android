@@ -4,14 +4,20 @@ import com.example.campusschedule.model.GradeRecord
 import org.json.JSONObject
 
 /**
- * 正方教务（jwglxt）本学期成绩解析。
+ * 正方教务（jwglxt）成绩解析。
  *
  * 接口：POST /cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005
  * 返回：{"items":[{"kcmc":"课程名","kch":"课号","xf":"3.0","cj":"92","bfzcj":"92","jd":"3.8",
- *        "kcxzmc":"必修","jxbmc":"教学班","xnm":"2026","xqm":"3",...}],"totalResult":[...]}
+ *        "kcxzmc":"必修","jxbmc":"教学班","xnm":"2026","xqm":"3","bkcj":"补考成绩","cxcj":"重修成绩",...}]}
  * 字段全部按可选处理，多个别名兜底；单条解析失败只跳过该条。
  */
 object ZfGradeParser {
+
+    /** 补考成绩字段别名（正方常见 bkcj，部分版本为 bcj / bkzcj） */
+    private val MAKEUP_KEYS = listOf("bkcj", "bcj", "bkzcj", "bkcjStr", "makeupScore", "makeupCj", "cj_bk")
+
+    /** 重修成绩字段别名（正方常见 cxcj，部分版本为 xccj / cxzcj） */
+    private val RETAKE_KEYS = listOf("cxcj", "xccj", "cxzcj", "cxcjStr", "retakeScore", "retakeCj", "cj_cx")
 
     private fun optText(obj: JSONObject, key: String): String {
         if (!obj.has(key) || obj.isNull(key)) return ""
@@ -26,6 +32,19 @@ object ZfGradeParser {
         return raw.toDoubleOrNull()
     }
 
+    /** 补考/重修等附加成绩：空值、占位符、默认 0 视为没有 */
+    private fun firstScore(obj: JSONObject, keys: List<String>): String {
+        for (key in keys) {
+            val text = optText(obj, key)
+            if (text.isEmpty()) continue
+            if (text == "-" || text == "--" || text == "—" || text == "无") continue
+            val numeric = GradeRules.parseNumericScore(text)
+            if (numeric != null && numeric == 0.0) continue
+            return text
+        }
+        return ""
+    }
+
     private fun extractItems(root: JSONObject): Pair<Boolean, org.json.JSONArray?> {
         val items = root.optJSONArray("items")
         if (items != null) return true to items
@@ -36,7 +55,7 @@ object ZfGradeParser {
         return false to null
     }
 
-    /** 解析成绩 JSON；结构不对（如未登录返回 HTML / 缺少 items）返回 null；无成绩返回空列表 */
+    /** 解析单个学期的成绩 JSON；结构不对（如未登录返回 HTML / 缺少 items）返回 null；无成绩返回空列表 */
     fun parseZfGrades(jsonText: String, xnm: String = "", xqm: String = ""): List<GradeRecord>? {
         val cleaned = jsonText.trim().removePrefix("\uFEFF")
         if (cleaned.isBlank()) return null
@@ -59,20 +78,31 @@ object ZfGradeParser {
             val cjText = optText(raw, "cj")
             val bfzcjText = optText(raw, "bfzcj")
             val rawScore = cjText.ifEmpty { bfzcjText }.ifEmpty { optText(raw, "xmcj") }
-            val numeric = optDouble(raw, "bfzcj")
-                ?: optDouble(raw, "numericScore")
-                ?: GradeRules.parseNumericScore(rawScore)
+            val parsedFromText = GradeRules.parseNumericScore(rawScore)
+            // 文本制成绩（优秀/良好/合格…）按文本分类，不拿 bfzcj 里折算的 95/85 当百分制
+            val numeric = if (rawScore.isNotBlank() && parsedFromText == null) {
+                null
+            } else {
+                optDouble(raw, "bfzcj")
+                    ?: optDouble(raw, "numericScore")
+                    ?: parsedFromText
+            }
             val scoreText = rawScore.ifEmpty { numeric?.let { GradeRules.formatNumber(it) } ?: "" }
+
+            val makeupText = firstScore(raw, MAKEUP_KEYS)
+            val retakeText = firstScore(raw, RETAKE_KEYS)
+            val makeupNumeric = GradeRules.parseNumericScore(makeupText)
+            val retakeNumeric = GradeRules.parseNumericScore(retakeText)
 
             val courseCode = optText(raw, "kch").ifEmpty { optText(raw, "courseCode") }
             val itemXnm = optText(raw, "xnm").ifEmpty { xnm }
             val itemXqm = optText(raw, "xqm").ifEmpty { xqm }
-            val termLabel = GradeRules.termLabel(
-                itemXnm,
-                itemXqm,
-                optText(raw, "xnmc"),
-                optText(raw, "xqmmc")
-            )
+            val derivedLabel = GradeRules.termLabel(itemXnm, itemXqm)
+            val termLabel = if (derivedLabel.isNotBlank()) derivedLabel else {
+                listOf(optText(raw, "xnmmc"), optText(raw, "xqmmc"))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+            }
             val teachingClass = optText(raw, "jxbmc").ifEmpty { optText(raw, "jxb_id") }
             val idSuffix = courseCode.ifEmpty { courseName.hashCode().toString() }
             val indexKey = index.toString().padStart(3, '0')
@@ -88,6 +118,12 @@ object ZfGradeParser {
                     courseNature = optText(raw, "kcxzmc").ifEmpty { optText(raw, "kcxzmc_mc") },
                     teachingClass = teachingClass,
                     termLabel = termLabel,
+                    xnm = itemXnm,
+                    xqm = itemXqm,
+                    makeupScoreText = makeupText,
+                    makeupNumericScore = makeupNumeric,
+                    retakeScoreText = retakeText,
+                    retakeNumericScore = retakeNumeric,
                     importedAt = now
                 )
             )
@@ -104,7 +140,7 @@ object ZfGradeParser {
             if (items == null) {
                 "无 items；顶层字段: " + root.keys().asSequence().joinToString(",")
             } else if (items.length() == 0) {
-                "items 为空（本学期暂无成绩记录）"
+                "items 为空（该学期暂无成绩记录）"
             } else {
                 items.optJSONObject(0)?.keys()?.asSequence()?.joinToString(",") ?: "items[0] 为空"
             }

@@ -76,6 +76,15 @@ data class GradeRecord(
     val teachingClass: String = "",
     /** 学年学期展示文本，如 "2026-2027 第一学期" */
     val termLabel: String = "",
+    /** 正方学年（如 2026）与学期码（3/12/16），用于按学期分组 */
+    val xnm: String = "",
+    val xqm: String = "",
+    /** 补考成绩（原始文本与百分制数值）；无补考为空 / null */
+    val makeupScoreText: String = "",
+    val makeupNumericScore: Double? = null,
+    /** 重修成绩（原始文本与百分制数值）；无重修为空 / null */
+    val retakeScoreText: String = "",
+    val retakeNumericScore: Double? = null,
     val importedAt: Long = 0L
 )
 

@@ -309,8 +309,9 @@ fun TransferScreen(
                                     )
                                 } else {
                                     for (g in payload.grades.take(5)) {
+                                        val note = GradeRules.attemptNote(g)?.let { "（$it）" } ?: ""
                                         Text(
-                                            text = "· ${g.courseName} ${GradeRules.scoreDisplay(g)}（${GradeRules.levelLabel(GradeRules.levelOf(g))}）",
+                                            text = "· ${g.courseName} ${GradeRules.scoreDisplay(g)}［${GradeRules.levelLabel(GradeRules.levelOf(g))}］$note",
                                             fontSize = 12.sp,
                                             color = Origin.Sub
                                         )
@@ -490,8 +491,8 @@ fun AboutScreen(onBack: () -> Unit) {
             SectionCard(title = "已实现功能") {
                 FeatureItem("周课表", "切周、回到本周、今天高亮、周末开关、单双周与离散周次过滤")
                 FeatureItem("课程管理", "新增 / 编辑 / 删除，同天节次与周次交集的时间冲突检测")
-                FeatureItem("教务导入", "正方 jwglxt 账号密码登录后在应用内 WebView 注入抓取课表与本学期成绩")
-                FeatureItem("成绩", "成绩页汇总平均分、学分与优秀/良好/不及格统计；等级按 <60 不及格、60–79 良好、80–100 优秀")
+                FeatureItem("教务导入", "正方 jwglxt 账号密码登录后在应用内 WebView 注入抓取课表与账号下各学期成绩（含补考/重修）")
+                FeatureItem("成绩", "成绩页按学期切换查看，汇总平均分、学分与优秀/良好/不及格统计；补考/重修取最高一次作为有效成绩并保留初修记录")
                 FeatureItem("作业与考试", "分类筛选、截止倒计时、完成勾选、关联课程、删除")
                 FeatureItem("课前提醒", "系统闹钟 + 常驻通知，只提醒本周实际开课；单双周与结课后不误响，上课后自动消失")
                 FeatureItem("数据备份", "一份 JSON 打包课表、事项、成绩与学期配置（文件 + 剪贴板）；导入自动识别完整备份 / 单独课表 / 单独成绩，只替换文件实际包含的部分，兼容旧版鸿蒙备份")
@@ -510,7 +511,7 @@ fun AboutScreen(onBack: () -> Unit) {
 
             SectionCard(title = "说明") {
                 Text(
-                    text = "本应用为非学校官方工具。作息时间按南宁学院 2026-2027 学年、每天 12 节（08:20 起）预设；教务导入适配正方 jwglxt 9.0 的课表接口与成绩接口（cjcx_cxXsgrcj，gnmkdm=N305005）。导入后如识别失败，页面会显示 kbList / items 首条的字段名便于排查。",
+                    text = "本应用为非学校官方工具。作息时间按南宁学院 2026-2027 学年、每天 12 节（08:20 起）预设；教务导入适配正方 jwglxt 9.0 的课表接口与成绩接口（cjcx_cxXsgrcj，gnmkdm=N305005），会遍历账号下各学年学期并解析补考（bkcj）、重修（cxcj）成绩。导入后如识别失败，页面会显示 kbList / items 首条的字段名便于排查。",
                     fontSize = 13.sp,
                     color = Origin.Sub,
                     lineHeight = 21.sp

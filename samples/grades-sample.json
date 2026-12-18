@@ -15,6 +15,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-01",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -28,6 +34,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-02",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -41,6 +53,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-03",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -54,6 +72,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-04",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -67,6 +91,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-05",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "64",
+      "makeupNumericScore": 64.0,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -80,6 +110,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-06",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -93,6 +129,12 @@
       "courseNature": "选修",
       "teachingClass": "2026-2027-1-07",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -106,6 +148,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-08",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -119,6 +167,12 @@
       "courseNature": "必修",
       "teachingClass": "2026-2027-1-09",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "合格",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     },
     {
@@ -132,6 +186,12 @@
       "courseNature": "选修",
       "teachingClass": "2026-2027-1-10",
       "termLabel": "2026-2027 第一学期",
+      "xnm": "2026",
+      "xqm": "3",
+      "makeupScoreText": "",
+      "makeupNumericScore": null,
+      "retakeScoreText": "",
+      "retakeNumericScore": null,
       "importedAt": 1797600000000
     }
   ]

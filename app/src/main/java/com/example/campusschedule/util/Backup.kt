@@ -114,6 +114,12 @@ fun buildBackupJson(
             put("courseNature", g.courseNature)
             put("teachingClass", g.teachingClass)
             put("termLabel", g.termLabel)
+            put("xnm", g.xnm)
+            put("xqm", g.xqm)
+            put("makeupScoreText", g.makeupScoreText)
+            put("makeupNumericScore", g.makeupNumericScore)
+            put("retakeScoreText", g.retakeScoreText)
+            put("retakeNumericScore", g.retakeNumericScore)
             put("importedAt", g.importedAt)
         })
     }
@@ -197,6 +203,11 @@ private fun normalizeGrade(raw: JSONObject, index: Int): GradeRecord? {
     val numeric = optNullableDouble(raw, "numericScore") ?: GradeRules.parseNumericScore(scoreText)
     val rawId = raw.optString("gradeId", "").trim()
     val id = rawId.ifEmpty { "grade_imp_${System.currentTimeMillis()}_${index}_${(100..999).random()}" }
+    val xnm = raw.optString("xnm", "").trim()
+    val xqm = raw.optString("xqm", "").trim()
+    val termLabel = raw.optString("termLabel", "").trim().ifEmpty { GradeRules.termLabel(xnm, xqm) }
+    val makeupText = raw.optString("makeupScoreText", "").trim()
+    val retakeText = raw.optString("retakeScoreText", "").trim()
     return GradeRecord(
         gradeId = id,
         courseName = name,
@@ -207,7 +218,15 @@ private fun normalizeGrade(raw: JSONObject, index: Int): GradeRecord? {
         gradePoint = optNullableDouble(raw, "gradePoint"),
         courseNature = raw.optString("courseNature", "").trim(),
         teachingClass = raw.optString("teachingClass", "").trim(),
-        termLabel = raw.optString("termLabel", "").trim(),
+        termLabel = termLabel,
+        xnm = xnm,
+        xqm = xqm,
+        makeupScoreText = makeupText,
+        makeupNumericScore = optNullableDouble(raw, "makeupNumericScore")
+            ?: GradeRules.parseNumericScore(makeupText),
+        retakeScoreText = retakeText,
+        retakeNumericScore = optNullableDouble(raw, "retakeNumericScore")
+            ?: GradeRules.parseNumericScore(retakeText),
         importedAt = raw.optLong("importedAt", System.currentTimeMillis())
     )
 }

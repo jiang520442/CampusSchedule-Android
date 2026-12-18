@@ -2,6 +2,7 @@ package com.example.campusschedule.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import com.example.campusschedule.model.GradeLevel
 import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.EmptyStateCard
+import com.example.campusschedule.ui.components.OriginChip
 import com.example.campusschedule.ui.components.OriginDock
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.SegmentedControl
@@ -48,6 +50,31 @@ import com.example.campusschedule.ui.components.SoftTag
 import com.example.campusschedule.ui.theme.Origin
 
 private data class LevelColors(val container: Color, val content: Color)
+
+private data class TermGroup(
+    val key: String,
+    val label: String,
+    val order: Long,
+    val grades: List<GradeRecord>
+)
+
+/** 按学年学期分组，按学年从新到旧、学期从后往前排序 */
+private fun buildTermGroups(grades: List<GradeRecord>): List<TermGroup> {
+    val grouped = LinkedHashMap<String, MutableList<GradeRecord>>()
+    for (record in grades) {
+        val key = GradeRules.termKey(record)
+        grouped.getOrPut(key) { mutableListOf() }.add(record)
+    }
+    return grouped.map { (key, list) ->
+        val sample = list.first()
+        TermGroup(
+            key = key,
+            label = GradeRules.termLabelOf(sample),
+            order = GradeRules.termSortOrder(sample),
+            grades = list
+        )
+    }.sortedWith(compareByDescending<TermGroup> { it.order }.thenByDescending { it.label })
+}
 
 private fun levelColors(level: String): LevelColors = when (level) {
     GradeLevel.EXCELLENT -> LevelColors(Color(0xFFEAF0FF), Origin.Blue)
@@ -162,11 +189,14 @@ private fun SummaryStat(label: String, count: Int, modifier: Modifier = Modifier
 
 @Composable
 private fun GradeCard(record: GradeRecord) {
-    val level = GradeRules.levelOf(record)
+    val effective = GradeRules.effectiveOf(record)
+    val level = effective.level
     val colors = levelColors(level)
     val levelName = GradeRules.levelLabel(level)
     val score = GradeRules.scoreDisplay(record)
+    val sourceLabel = effective.source
     val showLevelTag = score != levelName
+    val attemptNote = GradeRules.attemptNote(record)
 
     val metaParts = buildList {
         record.credit?.let { add("学分 ${GradeRules.formatNumber(it)}") }
@@ -215,13 +245,17 @@ private fun GradeCard(record: GradeRecord) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (showLevelTag || metaParts.isNotEmpty()) {
+                if (showLevelTag || sourceLabel != null || metaParts.isNotEmpty()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = 5.dp)
                     ) {
                         if (showLevelTag) {
                             SoftTag(levelName, colors.container, colors.content)
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        if (sourceLabel != null) {
+                            SoftTag(sourceLabel, Origin.WarmSoft, Color(0xFFD97706))
                             Spacer(modifier = Modifier.width(6.dp))
                         }
                         if (metaParts.isNotEmpty()) {
@@ -234,6 +268,16 @@ private fun GradeCard(record: GradeRecord) {
                             )
                         }
                     }
+                }
+                if (attemptNote != null) {
+                    Text(
+                        text = attemptNote,
+                        fontSize = 11.sp,
+                        color = if (sourceLabel != null) Color(0xFFD97706) else Origin.Sub,
+                        modifier = Modifier.padding(top = 4.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 if (detailParts.isNotEmpty()) {
                     Text(
@@ -263,18 +307,23 @@ fun GradesScreen(
     val tasks by vm.tasks.collectAsState()
 
     var filter by remember { mutableStateOf(0) }
+    var selectedTermKey by remember { mutableStateOf("") }
+    val termGroups = remember(grades) { buildTermGroups(grades) }
+    val activeGroup = termGroups.firstOrNull { it.key == selectedTermKey } ?: termGroups.firstOrNull()
+    val termGrades = activeGroup?.grades ?: emptyList()
     val filterLabels = listOf("全部", "优秀", "良好", "不及格", "未评定")
     val filterLevels = listOf(null, GradeLevel.EXCELLENT, GradeLevel.GOOD, GradeLevel.FAIL, GradeLevel.UNKNOWN)
-    val filtered = if (filter == 0) grades else grades.filter { GradeRules.levelOf(it) == filterLevels[filter] }
+    val filtered = if (filter == 0) termGrades else termGrades.filter { GradeRules.levelOf(it) == filterLevels[filter] }
     val pendingCount = tasks.count { !it.isDone }
-    val termText = grades.firstOrNull()?.termLabel?.trim()?.takeIf { it.isNotEmpty() } ?: config.semesterName
+    val termText = activeGroup?.label ?: grades.firstOrNull()?.let { GradeRules.termLabelOf(it) } ?: config.semesterName
 
     Scaffold(
         containerColor = Origin.Bg,
         topBar = {
             OriginHeader(
                 title = "成绩",
-                subtitle = if (grades.isEmpty()) "本学期成绩 · 暂无记录" else "本学期成绩 · ${grades.size} 门课程"
+                subtitle = if (grades.isEmpty()) "各学期成绩 · 暂无记录"
+                else "各学期成绩 · ${termGroups.size} 个学期 · ${grades.size} 门课程"
             )
         },
         bottomBar = {
@@ -304,12 +353,29 @@ fun GradesScreen(
                 EmptyStateCard(
                     icon = Icons.Default.Star,
                     title = "还没有成绩",
-                    description = "在「导入与导出」登录正方教务后会自动抓取本学期成绩，也可以导入成绩 JSON 备份。",
+                    description = "在「导入与导出」登录正方教务后会自动抓取各学期成绩（含补考、重修），也可以导入成绩 JSON 备份。",
                     actionText = "去导入成绩",
                     onAction = onOpenImport
                 )
             } else {
-                GradeSummaryCard(grades = grades, termText = termText)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (group in termGroups) {
+                        OriginChip(
+                            text = "${group.label} · ${group.grades.size}",
+                            selected = group.key == activeGroup?.key,
+                            onClick = {
+                                selectedTermKey = group.key
+                                filter = 0
+                            }
+                        )
+                    }
+                }
+                GradeSummaryCard(grades = termGrades, termText = termText)
                 SegmentedControl(
                     options = filterLabels,
                     selectedIndex = filter,
@@ -339,7 +405,7 @@ fun GradesScreen(
             }
 
             Text(
-                text = "等级规则：百分制 < 60 不及格，60–79 良好，80–100 优秀；五级制“优秀”计优秀，“良好 / 中等 / 及格 / 合格 / 通过”计良好。平均分只统计百分制成绩，有学分时按学分加权。",
+                text = "等级规则：百分制 < 60 不及格，60–79 良好，80–100 优秀；五级制“优秀”计优秀，“良好 / 中等 / 及格 / 合格 / 通过”计良好。同一门课有补考/重修成绩时取最高一次作为有效成绩，并保留初修与补考/重修记录；平均分只统计百分制有效成绩，有学分时按学分加权。",
                 fontSize = 11.sp,
                 color = Origin.Faint,
                 lineHeight = 17.sp,

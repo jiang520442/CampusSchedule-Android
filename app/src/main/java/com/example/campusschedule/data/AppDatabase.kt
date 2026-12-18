@@ -80,7 +80,7 @@ interface GradeDao {
 
 @Database(
     entities = [Course::class, CampusTaskItem::class, GradeRecord::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -106,6 +106,29 @@ abstract class AppDatabase : RoomDatabase() {
             )
         """
 
+        private const val CREATE_GRADE_TABLE_V4 = """
+            CREATE TABLE IF NOT EXISTS `grade_new` (
+                `gradeId` TEXT NOT NULL,
+                `courseName` TEXT NOT NULL,
+                `courseCode` TEXT NOT NULL,
+                `scoreText` TEXT NOT NULL,
+                `numericScore` REAL,
+                `credit` REAL,
+                `gradePoint` REAL,
+                `courseNature` TEXT NOT NULL,
+                `teachingClass` TEXT NOT NULL,
+                `termLabel` TEXT NOT NULL,
+                `xnm` TEXT NOT NULL,
+                `xqm` TEXT NOT NULL,
+                `makeupScoreText` TEXT NOT NULL,
+                `makeupNumericScore` REAL,
+                `retakeScoreText` TEXT NOT NULL,
+                `retakeNumericScore` REAL,
+                `importedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`gradeId`)
+            )
+        """
+
         /** v1（仅课程/事项）→ v2：新增成绩表；v2 旧成绩版结构可能不同，v3 统一重建 */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -120,6 +143,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 → v4：新增学年学期(xnm/xqm)、补考成绩、重修成绩字段，保留已导入成绩 */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_GRADE_TABLE_V4)
+                db.execSQL(
+                    """
+                    INSERT INTO `grade_new` (
+                        `gradeId`, `courseName`, `courseCode`, `scoreText`, `numericScore`,
+                        `credit`, `gradePoint`, `courseNature`, `teachingClass`, `termLabel`,
+                        `xnm`, `xqm`, `makeupScoreText`, `makeupNumericScore`,
+                        `retakeScoreText`, `retakeNumericScore`, `importedAt`
+                    )
+                    SELECT
+                        `gradeId`, `courseName`, `courseCode`, `scoreText`, `numericScore`,
+                        `credit`, `gradePoint`, `courseNature`, `teachingClass`, `termLabel`,
+                        '', '', '', NULL, '', NULL, `importedAt`
+                    FROM `grade`
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE `grade`")
+                db.execSQL("ALTER TABLE `grade_new` RENAME TO `grade`")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -129,7 +176,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "campus_schedule.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build().also { INSTANCE = it }
             }
         }

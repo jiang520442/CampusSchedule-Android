@@ -91,7 +91,11 @@ private class ZfImportUiState {
             val xqm = wrapper.optString("xqm", "")
             val gradesRaw = wrapper.optString("grades", "")
             val gradeFetchError = wrapper.optString("gradeError", "")
-            Log.i(TAG, "正方回传 kb=${kb.length} 字节 grades=${gradesRaw.length} 字节 学期=$xnm-$xqm")
+            val batches = wrapper.optJSONArray("gradeBatches")
+            Log.i(
+                TAG,
+                "正方回传 kb=${kb.length} 字节 学期=$xnm-$xqm 成绩批次=${batches?.length() ?: -1}"
+            )
 
             val courses = ZfScheduleParser.parseZfSchedule(kb)
             if (courses == null) {
@@ -108,26 +112,72 @@ private class ZfImportUiState {
                 errorText = ""
             }
 
-            var gradeError: String
+            var gradeError = ""
             var gradeHint = ""
-            val grades: List<GradeRecord>? = when {
-                gradeFetchError.isNotBlank() -> {
-                    gradeError = "成绩请求失败：$gradeFetchError"
-                    null
-                }
-                gradesRaw.isBlank() -> {
-                    gradeError = "成绩未返回内容（可能登录态失效）"
-                    null
-                }
-                else -> {
-                    val parsed = ZfGradeParser.parseZfGrades(gradesRaw, xnm, xqm)
+            var grades: List<GradeRecord>? = null
+            if (batches != null) {
+                val all = mutableListOf<GradeRecord>()
+                var okCount = 0
+                var failCount = 0
+                var firstFailRaw = ""
+                var firstFailReason = ""
+                for (i in 0 until batches.length()) {
+                    val batch = batches.optJSONObject(i) ?: continue
+                    val bXnm = batch.optString("xnm", xnm)
+                    val bXqm = batch.optString("xqm", xqm)
+                    val data = batch.optString("data", "")
+                    val err = batch.optString("error", "")
+                    if (err.isNotBlank()) {
+                        failCount++
+                        if (firstFailReason.isEmpty()) firstFailReason = err
+                        continue
+                    }
+                    val parsed = ZfGradeParser.parseZfGrades(data, bXnm, bXqm)
                     if (parsed == null) {
-                        gradeHint = ZfGradeParser.describeZfFields(gradesRaw)
+                        failCount++
+                        if (firstFailRaw.isEmpty()) firstFailRaw = data
+                        continue
+                    }
+                    okCount++
+                    all.addAll(parsed)
+                }
+                if (okCount == 0 && failCount > 0) {
+                    grades = null
+                    if (firstFailRaw.isNotBlank()) {
+                        gradeHint = ZfGradeParser.describeZfFields(firstFailRaw)
                         gradeError = "成绩未解析：成绩接口字段可能与预期不同"
-                        null
                     } else {
-                        gradeError = ""
-                        parsed
+                        gradeError = "成绩请求失败：${firstFailReason.ifBlank { "网络异常" }}"
+                    }
+                } else {
+                    grades = all
+                    if (failCount > 0) {
+                        gradeError = "部分学期成绩获取失败（$failCount 个学期），已获取 ${all.size} 条"
+                        if (firstFailRaw.isNotBlank()) {
+                            gradeHint = ZfGradeParser.describeZfFields(firstFailRaw)
+                        }
+                    }
+                }
+            } else {
+                grades = when {
+                    gradeFetchError.isNotBlank() -> {
+                        gradeError = "成绩请求失败：$gradeFetchError"
+                        null
+                    }
+                    gradesRaw.isBlank() -> {
+                        gradeError = "成绩未返回内容（可能登录态失效）"
+                        null
+                    }
+                    else -> {
+                        val parsed = ZfGradeParser.parseZfGrades(gradesRaw, xnm, xqm)
+                        if (parsed == null) {
+                            gradeHint = ZfGradeParser.describeZfFields(gradesRaw)
+                            gradeError = "成绩未解析：成绩接口字段可能与预期不同"
+                            null
+                        } else {
+                            gradeError = ""
+                            parsed
+                        }
                     }
                 }
             }
@@ -138,7 +188,12 @@ private class ZfImportUiState {
             val parts = mutableListOf<String>()
             if (courses != null) parts.add("课表 ${courses.size} 条")
             if (grades != null) {
-                parts.add(if (grades.isEmpty()) "本学期暂无成绩" else "成绩 ${grades.size} 条")
+                if (grades.isEmpty()) {
+                    parts.add("暂无成绩记录")
+                } else {
+                    val termCount = grades.map { GradeRules.termKey(it) }.distinct().size
+                    parts.add("成绩 ${grades.size} 条（$termCount 个学期）")
+                }
             }
             statusText = if (parts.isEmpty()) {
                 "未识别到数据，请确认已登录并处于课表或成绩查询页"
@@ -175,8 +230,8 @@ class ZfJsBridge(
 
 /**
  * 注入脚本（与课表抓取同一技术模式）：
- * 仅在 /kbcx/ 或 /cjcx/ 页面执行；读取当前学年学期，
- * 带 Cookie 并发请求课表两个接口 + 本学期成绩接口（cjcx_cxXsgrcj, gnmkdm=N305005）。
+ * 仅在 /kbcx/ 或 /cjcx/ 页面执行；读取页面上学年/学期下拉选项与当前日期，
+ * 带 Cookie 并发请求课表两个接口 + 账号下所有学年学期成绩接口（cjcx_cxXsgrcj, gnmkdm=N305005）。
  */
 private fun buildInjectScript(): String = """
 (function(){
@@ -187,32 +242,48 @@ private fun buildInjectScript(): String = """
   if(!isKb && !isCj){return 'not-kb-page';}
   if(window.__zfStarted){return 'skip';}
   window.__zfStarted=true;
-  function val(s){var e=document.querySelector(s);return e&&e.value?e.value:'';}
-  var domXnm=val('#xnm_id')||val('select[name=xnm]')||val('#xnm')||val('input[name=xnm]');
-  var domXqm=val('#xqm_id')||val('select[name=xqm]')||val('#xqm')||val('input[name=xqm]');
-  // 页面没有学期字段时按日期推算当前学年学期（8月-次年1月=第一学期，2-7月=第二学期）
+  function findSelect(sels){for(var i=0;i<sels.length;i++){var e=document.querySelector(sels[i]);if(e&&e.tagName==='SELECT'){return e;}}return null;}
+  function optionValues(sel){var out=[];if(!sel||!sel.options){return out;}for(var i=0;i<sel.options.length;i++){var v=String(sel.options[i].value==null?'':sel.options[i].value).trim();if(v&&out.indexOf(v)<0){out.push(v);}}return out;}
+  var xnmEl=findSelect(['#xnm_id','#xnm','select[name=xnm]']);
+  var xqmEl=findSelect(['#xqm_id','#xqm','select[name=xqm]']);
+  var domXnm=xnmEl&&xnmEl.value?String(xnmEl.value).trim():'';
+  var domXqm=xqmEl&&xqmEl.value?String(xqmEl.value).trim():'';
   var d=new Date();var y=d.getFullYear();var m=d.getMonth()+1;
   var cur=(m>=8)?{xnm:String(y),xqm:'3'}:(m<=1?{xnm:String(y-1),xqm:'3'}:{xnm:String(y-1),xqm:'12'});
-  var kbXnm,kbXqm,gXnm,gXqm;
-  if(isCj){
-    // 在成绩页：成绩按页面所选学期抓取；课表始终用当前学期，避免在成绩页切换旧学期时把课表也带偏
-    gXnm=domXnm||cur.xnm; gXqm=domXqm||cur.xqm;
-    kbXnm=cur.xnm; kbXqm=cur.xqm;
-  } else {
-    kbXnm=domXnm||cur.xnm; kbXqm=domXqm||cur.xqm;
-    gXnm=kbXnm; gXqm=kbXqm;
-  }
+  function yearNum(v){var n=parseInt(v,10);return isNaN(n)?0:n;}
+  var kbXnm,kbXqm;
+  if(isCj){kbXnm=cur.xnm;kbXqm=cur.xqm;} else {kbXnm=domXnm||cur.xnm;kbXqm=domXqm||cur.xqm;}
+  // 学年列表：页面下拉选项 + 当前学年往前共 6 个学年，覆盖往届/过往学期
+  var xnmSet={};
+  var domYears=optionValues(xnmEl).filter(function(v){return /^\d{4}/.test(v);});
+  for(var i=0;i<domYears.length;i++){xnmSet[domYears[i]]=1;}
+  var curYear=yearNum(cur.xnm)||y;
+  for(var i=0;i<6;i++){xnmSet[String(curYear-i)]=1;}
+  var xnmList=Object.keys(xnmSet).sort(function(a,b){return yearNum(b)-yearNum(a);}).slice(0,8);
+  // 学期代码列表：优先用页面下拉选项（兼容各校编码），否则用正方常规 3/12
+  var xqmSet={};
+  var domTerms=optionValues(xqmEl).filter(function(v){return /^\d+$/.test(v);});
+  for(var i=0;i<domTerms.length;i++){xqmSet[domTerms[i]]=1;}
+  if(domTerms.length===0){xqmSet['3']=1;xqmSet['12']=1;}
+  if(cur.xqm){xqmSet[cur.xqm]=1;}
+  var xqmList=Object.keys(xqmSet).sort(function(a,b){return Number(a)-Number(b);});
+  var seen={};var pairs=[];
+  function addPair(a,b){if(!a||!b){return;}var k=a+'|'+b;if(seen[k]){return;}seen[k]=1;pairs.push({xnm:a,xqm:b});}
+  addPair(domXnm||cur.xnm,domXqm||cur.xqm);
+  addPair(cur.xnm,cur.xqm);
+  for(var i=0;i<xnmList.length;i++){for(var j=0;j<xqmList.length;j++){addPair(xnmList[i],xqmList[j]);}}
   function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:b,credentials:'include'}).then(function(r){return r.text();});}
-  var gradeErr='';
   var gradeUrl='/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=$ZF_GRADE_GNMKDM';
-  var gradeBody='xnm='+encodeURIComponent(gXnm)+'&xqm='+encodeURIComponent(gXqm)+'&_search=false&nd='+Date.now()+'&queryModel.showCount=100&queryModel.currentPage=1&queryModel.sortName=&queryModel.sortOrder=asc&time=0';
-  var gradePromise=post(gradeUrl,gradeBody).catch(function(e){gradeErr=String(e);return '';});
+  function gradeBody(a,b){return 'xnm='+encodeURIComponent(a)+'&xqm='+encodeURIComponent(b)+'&_search=false&nd='+Date.now()+'&queryModel.showCount=100&queryModel.currentPage=1&queryModel.sortName=&queryModel.sortOrder=asc&time=0';}
+  var gradePromises=pairs.map(function(p){
+    return post(gradeUrl,gradeBody(p.xnm,p.xqm)).then(function(t){return {xnm:p.xnm,xqm:p.xqm,data:t};}).catch(function(e){return {xnm:p.xnm,xqm:p.xqm,data:'',error:String(e)};});
+  });
   Promise.all([
     post('/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=$ZF_GNMKDM','xnm='+encodeURIComponent(kbXnm)+'&xqm='+encodeURIComponent(kbXqm)+'&kzlx=ck&xsdm='),
     post('/kbcx/xskbcx_cxRjc.html?gnmkdm=$ZF_GNMKDM','xnm='+encodeURIComponent(kbXnm)+'&xqm='+encodeURIComponent(kbXqm)+'&kzlx=ck'),
-    gradePromise
+    Promise.all(gradePromises)
   ]).then(function(r){
-    if(typeof zfBridge!=='undefined'){zfBridge.deliverSchedule(JSON.stringify({kb:r[0],rjc:r[1],grades:r[2],xnm:gXnm,xqm:gXqm,gradeError:gradeErr}));}
+    if(typeof zfBridge!=='undefined'){zfBridge.deliverSchedule(JSON.stringify({kb:r[0],rjc:r[1],gradeBatches:r[2],xnm:domXnm||cur.xnm,xqm:domXqm||cur.xqm}));}
   }).catch(function(e){
     if(typeof zfBridge!=='undefined'){zfBridge.reportFailure(String(e));}
   });
@@ -344,7 +415,7 @@ fun ZfImportScreen(
         topBar = {
             OriginHeader(
                 title = "从教务系统导入",
-                subtitle = "使用学号密码登录后同时识别课表与本学期成绩",
+                subtitle = "使用学号密码登录后同时识别课表与各学期成绩",
                 onBack = onBack
             )
         }
@@ -511,7 +582,12 @@ fun ZfImportScreen(
                     val summary = buildList {
                         if (coursesNow != null) add("${coursesNow.size} 条课程记录")
                         if (gradesNow != null) {
-                            add(if (gradesNow.isEmpty()) "本学期暂无成绩" else "${gradesNow.size} 条成绩记录")
+                            if (gradesNow.isEmpty()) {
+                                add("暂无成绩记录")
+                            } else {
+                                val termCount = gradesNow.map { GradeRules.termKey(it) }.distinct().size
+                                add("${gradesNow.size} 条成绩记录（$termCount 个学期）")
+                            }
                         }
                     }.joinToString("、")
                     Text(
@@ -550,7 +626,7 @@ fun ZfImportScreen(
                     val hasAnything = coursesNow != null || !gradesNow.isNullOrEmpty()
                     if (hasAnything) {
                         Text(
-                            text = "确认后将同时替换当前课表与成绩（分别入库）；本学期暂无成绩时不会清空已有成绩。",
+                            text = "确认后将同时替换当前课表与成绩（分别入库）；暂无成绩记录时不会清空已有成绩。",
                             fontSize = 11.sp,
                             color = Origin.Faint,
                             lineHeight = 16.sp
@@ -588,7 +664,7 @@ fun ZfImportScreen(
                         )
                     } else {
                         Text(
-                            text = "没有可导入的数据：本次未解析到课表，本学期也暂无成绩。",
+                            text = "没有可导入的数据：本次未解析到课表，也暂无成绩记录。",
                             fontSize = 12.sp,
                             color = Origin.Warm
                         )
