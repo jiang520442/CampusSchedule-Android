@@ -2,7 +2,6 @@ package com.example.campusschedule.reminder
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -26,52 +25,127 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 const val REMINDER_CHANNEL_ID = "class_reminder"
 internal const val ACTION_REMIND = "com.example.campusschedule.action.CLASS_REMIND"
-internal const val EXTRA_COURSE_NAME = "extra_course_name"
-internal const val EXTRA_LOCATION = "extra_location"
-internal const val EXTRA_START_TEXT = "extra_start_text"
+internal const val ACTION_DISMISS_REMIND = "com.example.campusschedule.action.DISMISS_CLASS_REMIND"
+internal const val EXTRA_NOTIFY_ID = "extra_notify_id"
+internal const val EXTRA_CLASS_START_MS = "extra_class_start_ms"
 private const val REQUEST_CODE_REMIND = 1001
+private const val PREFS_NAME = "reminder_state"
+private const val KEY_SHOWN = "shown_keys"
+private const val KEY_DISMISSED = "dismissed_keys"
 private const val TAG = "ReminderScheduler"
 
 /**
- * 课前提醒（Android AlarmManager 版）。
+ * 课前提醒（Android AlarmManager + 常驻通知版）。
  *
- * 设计：同一时刻只挂「下一条」一次性闹钟，触发后在广播接收器里重新计算下一条。
- * 相比鸿蒙版按「每门课每周重复」注册，天然解决了三个问题：
- * - 单双周 / 结课后不会误响（每次计算都按当前周的周次集合过滤）；
- * - 没有 30 条配额上限，也不会累积残留；
- * - 修改课表、改开学日、开关提醒后重排一次即可，旧闹钟被覆盖。
+ * 设计：
+ * 1. 同一时刻只挂「下一条」一次性闹钟（链式单闹钟），触发后由广播接收器重新计算；
+ * 2. 到点后弹出**常驻通知**（setOngoing），从提醒时刻一直保留到上课时间，由
+ *    setTimeoutAfter 在上课时自动取消；系统侧倒计时，不依赖 App 进程存活；
+ * 3. 单双周、结课、学期结束都按教学周过滤；学期结束后不再排提醒；
+ * 4. 每次重排都会校准常驻通知：正处于课前窗口（提醒时刻 ≤ 现在 < 上课）但通知丢失时
+ *    自动补发（强制停止后重新打开、重启、回到前台都能恢复），已离开窗口的旧通知会被清理；
+ * 5. 通知带「知道了」动作，用户主动关闭后本节课开始前不再补发。
  */
 class ReminderScheduler(context: Context) {
 
     private val appContext: Context = context.applicationContext
     private val alarmManager: AlarmManager
         get() = appContext.getSystemService(AlarmManager::class.java)
+    private val statePrefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val mutex = Mutex()
 
-    data class NextSession(val course: Course, val remindAtMs: Long)
-
-    /** 取消旧闹钟并按当前数据排下一条；任何数据/配置变更后调用 */
-    suspend fun reschedule() {
-        cancel()
-        val app = appContext as CampusApp
-        val conf = app.settingsStore.config.first()
-        if (!conf.remindEnabled) {
-            Log.i(TAG, "课前提醒已关闭，不排闹钟")
-            return
-        }
-        val courses = app.courseRepo.listAll()
-        val next = findNextSession(courses, conf, System.currentTimeMillis())
-        if (next == null) {
-            Log.i(TAG, "没有待提醒的课程")
-            return
-        }
-        scheduleAlarm(next, conf)
-        Log.i(TAG, "下一条提醒：${next.course.courseName} @ ${next.remindAtMs}")
+    data class ReminderSession(
+        val course: Course,
+        val remindAtMs: Long,
+        val classStartMs: Long
+    ) {
+        /** 每节课稳定唯一的通知 id：同名课程不同节次互不覆盖 */
+        val notifyId: Int get() = (course.courseId + "@" + classStartMs).hashCode()
+        /** 持久化状态 key：id + 上课时间 */
+        val stateKey: String get() = "$notifyId:$classStartMs"
     }
 
+    /** 取消旧闹钟并按当前数据同步常驻通知、排下一条；任何数据/配置变更或回到前台后调用 */
+    suspend fun reschedule() {
+        mutex.withLock { rescheduleLocked() }
+    }
+
+    /** 仅取消已排闹钟（清空数据时用；随后 reschedule 会清理常驻通知） */
     fun cancel() {
+        cancelAlarm()
+    }
+
+    /** 用户点「知道了」：关闭这条常驻通知，并在本节课开始前不再自动补发 */
+    suspend fun dismiss(notifyId: Int, classStartMs: Long) {
+        mutex.withLock {
+            val key = "$notifyId:$classStartMs"
+            val shown = statePrefs.getStringSet(KEY_SHOWN, emptySet()).orEmpty().toMutableSet()
+            shown.remove(key)
+            val dismissed = statePrefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty().toMutableSet()
+            if (System.currentTimeMillis() < classStartMs) dismissed.add(key) else dismissed.remove(key)
+            statePrefs.edit()
+                .putStringSet(KEY_SHOWN, HashSet(shown))
+                .putStringSet(KEY_DISMISSED, HashSet(dismissed))
+                .apply()
+            NotificationManagerCompat.from(appContext).cancel(notifyId)
+            Log.i(TAG, "已手动关闭常驻提醒 id=$notifyId")
+        }
+    }
+
+    private suspend fun rescheduleLocked() {
+        cancelAlarm()
+        val app = appContext as CampusApp
+        val conf = app.settingsStore.config.first()
+        val nowMs = System.currentTimeMillis()
+        val nm = NotificationManagerCompat.from(appContext)
+        val shown = statePrefs.getStringSet(KEY_SHOWN, emptySet()).orEmpty().toMutableSet()
+        val dismissed = statePrefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty().toMutableSet()
+
+        if (!conf.remindEnabled) {
+            for (key in shown) notificationIdOf(key)?.let { nm.cancel(it) }
+            nm.cancelAll()
+            statePrefs.edit().remove(KEY_SHOWN).remove(KEY_DISMISSED).apply()
+            Log.i(TAG, "课前提醒已关闭，已取消通知与闹钟")
+            return
+        }
+
+        val courses = app.courseRepo.listAll()
+        val activeSessions = findActiveSessions(courses, conf, nowMs)
+        val activeKeys = activeSessions.map { it.stateKey }.toSet()
+        // 已忽略标记只在对应课仍处于提醒窗口时保留
+        dismissed.retainAll(activeKeys)
+
+        val visibleSessions = activeSessions.filter { it.stateKey !in dismissed }
+        val visibleKeys = visibleSessions.map { it.stateKey }.toSet()
+
+        // 取消离开窗口 / 课程被删 / 已被忽略的旧常驻通知
+        for (oldKey in shown) {
+            if (oldKey !in visibleKeys) notificationIdOf(oldKey)?.let { nm.cancel(it) }
+        }
+        // 发布或静默刷新当前应有的常驻通知（setOnlyAlertOnce 保证刷新不再响铃）
+        for (session in visibleSessions) {
+            postOngoingNotification(session, nowMs)
+        }
+        statePrefs.edit()
+            .putStringSet(KEY_SHOWN, HashSet(visibleKeys))
+            .putStringSet(KEY_DISMISSED, HashSet(dismissed))
+            .apply()
+
+        val next = findNextSession(courses, conf, nowMs)
+        if (next != null) {
+            scheduleAlarm(next, conf)
+            Log.i(TAG, "下一条提醒：${next.course.courseName} @ ${next.remindAtMs}（上课 ${next.classStartMs}）")
+        } else {
+            Log.i(TAG, "没有待提醒的课程")
+        }
+    }
+
+    private fun cancelAlarm() {
         val intent = Intent(appContext, ReminderReceiver::class.java).setAction(ACTION_REMIND)
         val pending = PendingIntent.getBroadcast(
             appContext, REQUEST_CODE_REMIND, intent,
@@ -83,16 +157,8 @@ class ReminderScheduler(context: Context) {
         }
     }
 
-    private fun scheduleAlarm(next: NextSession, conf: SemesterConfig) {
-        val startText = AppConstants.DEFAULT_PERIODS
-            .firstOrNull { it.periodIndex == next.course.startPeriod }
-            ?.let { formatMinuteOfDay(it.startMinute) } ?: ""
-        val intent = Intent(appContext, ReminderReceiver::class.java).apply {
-            action = ACTION_REMIND
-            putExtra(EXTRA_COURSE_NAME, next.course.courseName)
-            putExtra(EXTRA_LOCATION, next.course.locationName)
-            putExtra(EXTRA_START_TEXT, startText)
-        }
+    private fun scheduleAlarm(next: ReminderSession, conf: SemesterConfig) {
+        val intent = Intent(appContext, ReminderReceiver::class.java).setAction(ACTION_REMIND)
         val pending = PendingIntent.getBroadcast(
             appContext, REQUEST_CODE_REMIND, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -107,21 +173,25 @@ class ReminderScheduler(context: Context) {
         Log.d(TAG, "已排闹钟 exact=$canExact ahead=${conf.remindAheadMinutes}min")
     }
 
+    private fun notificationIdOf(stateKey: String): Int? =
+        stateKey.substringBefore(':').toIntOrNull()
+
     /**
-     * 在 nowMs 之后的 8 天内找最早的一条「上课前 N 分钟」。
-     * 当前教学周按每个候选日期单独推算，开学前日期直接跳过。
+     * 在 nowMs 之后 8 天内找最早的一条「上课前 N 分钟」。
+     * 开学前与学期结束后都跳过，避免结课后还按最后一周重复提醒。
      */
-    fun findNextSession(courses: List<Course>, conf: SemesterConfig, nowMs: Long): NextSession? {
+    fun findNextSession(courses: List<Course>, conf: SemesterConfig, nowMs: Long): ReminderSession? {
         val zone = java.time.ZoneId.systemDefault()
         val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         val semesterStart = java.time.Instant.ofEpochMilli(conf.startDateMs).atZone(zone).toLocalDate()
-        var best: NextSession? = null
+        var best: ReminderSession? = null
         for (offset in 0..7) {
             val date = today.plusDays(offset.toLong())
             if (date.isBefore(semesterStart)) continue
-            val dayOfWeek = date.dayOfWeek.value // 周一=1 ... 周日=7
             val dayStartMs = date.atStartOfDay(zone).toInstant().toEpochMilli()
-            val week = ScheduleRules.resolveTeachingWeek(conf, dayStartMs)
+            val week = ScheduleRules.rawTeachingWeek(conf, dayStartMs)
+            if (week < 1 || week > conf.totalWeeks) continue
+            val dayOfWeek = date.dayOfWeek.value // 周一=1 ... 周日=7
             for (course in courses) {
                 if (course.dayOfWeek != dayOfWeek) continue
                 if (!ScheduleRules.isCourseActiveInWeek(course, week)) continue
@@ -130,77 +200,130 @@ class ReminderScheduler(context: Context) {
                 val classStartMs = dayStartMs + slot.startMinute * 60_000L
                 val remindAtMs = classStartMs - conf.remindAheadMinutes * 60_000L
                 val currentBest = best
-                if (remindAtMs > nowMs + 1000L &&
+                if (remindAtMs > nowMs &&
                     (currentBest == null || remindAtMs < currentBest.remindAtMs)
                 ) {
-                    best = NextSession(course, remindAtMs)
+                    best = ReminderSession(course, remindAtMs, classStartMs)
                 }
             }
         }
         return best
     }
-}
 
-/** 闹钟到点：弹通知 → 立刻排下一条 */
-class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val courseName = intent.getStringExtra(EXTRA_COURSE_NAME) ?: "课程"
-        val location = intent.getStringExtra(EXTRA_LOCATION).orEmpty()
-        val startText = intent.getStringExtra(EXTRA_START_TEXT).orEmpty()
-        showNotification(context, courseName, location, startText)
-
-        val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                (context.applicationContext as CampusApp).reminderScheduler.reschedule()
-            } catch (e: Exception) {
-                Log.w(TAG, "提醒触发后重排失败", e)
-            } finally {
-                pendingResult.finish()
+    /** 当前正处于「提醒时刻 ≤ 现在 < 上课时间」的课程（可能有多个，提前量大时） */
+    fun findActiveSessions(courses: List<Course>, conf: SemesterConfig, nowMs: Long): List<ReminderSession> {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val semesterStart = java.time.Instant.ofEpochMilli(conf.startDateMs).atZone(zone).toLocalDate()
+        val result = mutableListOf<ReminderSession>()
+        for (offset in 0..7) {
+            val date = today.plusDays(offset.toLong())
+            if (date.isBefore(semesterStart)) continue
+            val dayStartMs = date.atStartOfDay(zone).toInstant().toEpochMilli()
+            val week = ScheduleRules.rawTeachingWeek(conf, dayStartMs)
+            if (week < 1 || week > conf.totalWeeks) continue
+            val dayOfWeek = date.dayOfWeek.value
+            for (course in courses) {
+                if (course.dayOfWeek != dayOfWeek) continue
+                if (!ScheduleRules.isCourseActiveInWeek(course, week)) continue
+                val slot = AppConstants.DEFAULT_PERIODS
+                    .firstOrNull { it.periodIndex == course.startPeriod } ?: continue
+                val classStartMs = dayStartMs + slot.startMinute * 60_000L
+                val remindAtMs = classStartMs - conf.remindAheadMinutes * 60_000L
+                if (nowMs >= remindAtMs && nowMs < classStartMs) {
+                    result.add(ReminderSession(course, remindAtMs, classStartMs))
+                }
             }
         }
+        return result.sortedWith(compareBy({ it.classStartMs }, { it.course.courseName }))
     }
 
-    private fun showNotification(context: Context, courseName: String, location: String, startText: String) {
+    private fun postOngoingNotification(session: ReminderSession, nowMs: Long) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            Log.w(TAG, "缺少通知权限，跳过弹窗")
+            Log.w(TAG, "缺少通知权限，跳过常驻通知")
             return
         }
-        val text = if (location.isNotBlank()) {
-            "「$courseName」将于 $startText 在 $location 开始"
+        val course = session.course
+        val startText = AppConstants.DEFAULT_PERIODS
+            .firstOrNull { it.periodIndex == course.startPeriod }
+            ?.let { formatMinuteOfDay(it.startMinute) }.orEmpty()
+        val text = if (course.locationName.isNotBlank()) {
+            "「${course.courseName}」将于 $startText 在 ${course.locationName} 开始"
         } else {
-            "「$courseName」将于 $startText 开始"
+            "「${course.courseName}」将于 $startText 开始"
         }
+        val bigText = "$text\n常驻通知：保留至 $startText 上课，上课后自动消失。"
+        val remainMs = (session.classStartMs - nowMs).coerceAtLeast(1000L)
+
         val contentIntent = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).apply {
+            appContext, session.notifyId,
+            Intent(appContext, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+        val dismissIntent = PendingIntent.getBroadcast(
+            appContext, session.notifyId,
+            Intent(appContext, ReminderReceiver::class.java).apply {
+                action = ACTION_DISMISS_REMIND
+                putExtra(EXTRA_NOTIFY_ID, session.notifyId)
+                putExtra(EXTRA_CLASS_START_MS, session.classStartMs)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(appContext, REMINDER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle("上课提醒")
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setSubText("常驻至 $startText")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(remainMs)
             .setContentIntent(contentIntent)
+            .addAction(0, "知道了", dismissIntent)
             .build()
         try {
-            NotificationManagerCompat.from(context).notify(courseName.hashCode(), notification)
+            NotificationManagerCompat.from(appContext).notify(session.notifyId, notification)
         } catch (e: SecurityException) {
             Log.w(TAG, "发送通知失败: ${e.message}")
         }
     }
 }
 
-/** 开机、应用更新、系统时间/时区变化后重排下一次提醒 */
+/** 闹钟到点 / 通知动作：统一交给调度器按数据库状态重排并同步常驻通知 */
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext as CampusApp
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                when (intent.action) {
+                    ACTION_DISMISS_REMIND -> {
+                        val notifyId = intent.getIntExtra(EXTRA_NOTIFY_ID, 0)
+                        val classStartMs = intent.getLongExtra(EXTRA_CLASS_START_MS, 0L)
+                        app.reminderScheduler.dismiss(notifyId, classStartMs)
+                    }
+                    else -> app.reminderScheduler.reschedule()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "提醒处理失败 action=${intent.action}", e)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}
+
+/** 开机、应用更新、系统时间/时区变化后重排下一次提醒（同时补发当前时段的常驻通知） */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()

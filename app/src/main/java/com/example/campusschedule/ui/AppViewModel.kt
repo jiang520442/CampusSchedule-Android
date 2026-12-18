@@ -10,6 +10,7 @@ import com.example.campusschedule.domain.ScheduleRules
 import com.example.campusschedule.model.CampusTaskItem
 import com.example.campusschedule.model.Course
 import com.example.campusschedule.model.SemesterConfig
+import com.example.campusschedule.reminder.ReminderScheduler
 import com.example.campusschedule.util.BackupPayload
 import com.example.campusschedule.util.buildBackupJson
 import kotlinx.coroutines.flow.SharingStarted
@@ -131,6 +132,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun setRememberZfAccount(value: Boolean) {
         app.settingsStore.setRememberZfAccount(value)
     }
+
+    /** 设置页展示「下一条提醒」用（与真正排程共用同一套计算） */
+    fun findNextReminder(
+        courses: List<Course>,
+        conf: SemesterConfig,
+        nowMs: Long
+    ): ReminderScheduler.ReminderSession? = app.reminderScheduler.findNextSession(courses, conf, nowMs)
 
     suspend fun exportBackupJson(): String {
         val coursesNow = app.courseRepo.listAll()

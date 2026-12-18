@@ -57,8 +57,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.campusschedule.domain.AppConstants
 import com.example.campusschedule.domain.ScheduleRules
+import com.example.campusschedule.domain.dayLabel
+import com.example.campusschedule.domain.formatClock
 import com.example.campusschedule.domain.formatDate
 import com.example.campusschedule.domain.formatMinuteOfDay
+import com.example.campusschedule.domain.formatMonthDay
 import com.example.campusschedule.domain.padTwo
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.ui.AppViewModel
@@ -177,6 +180,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit
 ) {
     val config by vm.config.collectAsState()
+    val courses by vm.courses.collectAsState()
     val tasks by vm.tasks.collectAsState()
     val pendingTotal = tasks.count { !it.isDone }
     val rememberZf by vm.rememberZfAccount.collectAsState()
@@ -193,6 +197,14 @@ fun SettingsScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
     var savedHint by remember { mutableStateOf("") }
+
+    val nextReminder = remember(config, courses, refreshTick) {
+        if (config.remindEnabled) {
+            vm.findNextReminder(courses, config, System.currentTimeMillis())
+        } else {
+            null
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -375,10 +387,10 @@ fun SettingsScreen(
                 )
             }
 
-            SectionCard(title = "课前提醒", subtitle = "系统闹钟在课前弹出通知，应用未运行也会响") {
+            SectionCard(title = "课前提醒", subtitle = "系统闹钟在课前弹出常驻通知，上课后自动消失") {
                 ToggleRow(
                     title = "启用课前提醒",
-                    subtitle = "到点弹通知并自动排下一条",
+                    subtitle = "到点发常驻通知并自动排下一条，上课后自动取消",
                     checked = current.remindEnabled,
                     onCheckedChange = { draft = current.copy(remindEnabled = it) }
                 )
@@ -398,8 +410,58 @@ fun SettingsScreen(
                         )
                     }
                 )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (nextReminder != null) Origin.BlueSoft else Origin.Field
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp)
+                    ) {
+                        if (!current.remindEnabled) {
+                            Text(
+                                text = "课前提醒已关闭（保存后生效）",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Origin.Sub
+                            )
+                        } else if (nextReminder == null) {
+                            Text(
+                                text = "暂无待提醒课程",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Origin.Sub
+                            )
+                            Text(
+                                text = "本周没有可提醒的课程，或学期已结束",
+                                fontSize = 11.sp,
+                                color = Origin.Faint,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        } else {
+                            val nextDay = dayLabel(ScheduleRules.localDate(nextReminder.remindAtMs).dayOfWeek.value)
+                            Text(
+                                text = "下一条提醒",
+                                fontSize = 11.sp,
+                                color = Origin.Sub
+                            )
+                            Text(
+                                text = "${formatMonthDay(nextReminder.remindAtMs)} $nextDay ${formatClock(nextReminder.remindAtMs)} · ${nextReminder.course.courseName}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Origin.Blue,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                            Text(
+                                text = "${formatClock(nextReminder.classStartMs)} 上课，常驻通知保留至上课后自动消失",
+                                fontSize = 11.sp,
+                                color = Origin.Sub,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "只提醒本周实际开课的课程；同一时刻只挂一条闹钟，单双周与结课后不会误响。",
+                    text = "只提醒本周实际开课的课程；同一时刻只挂一条闹钟，单双周与结课后不会误响。提醒发出后为常驻通知：左右滑动不会清除，点通知打开应用后仍保留，到上课时间自动消失；需要提前关闭可点通知里的「知道了」。应用被强制停止后重新打开，若正处于课前提醒时段会自动补发。",
                     fontSize = 11.sp,
                     color = Origin.Faint,
                     lineHeight = 16.sp

@@ -36,7 +36,9 @@ class CampusApp : Application() {
             "上课提醒",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "课前提醒通知"
+            description = "课前常驻提醒：课前弹出并保留至上课，上课后自动消失"
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }

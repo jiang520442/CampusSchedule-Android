@@ -44,10 +44,18 @@ object ScheduleRules {
     fun semesterFirstMondayMs(config: SemesterConfig): Long =
         mondayStartOfWeek(config.startDateMs)
 
-    /** 由开学日推算给定时刻处于第几教学周，夹紧到 [1, totalWeeks] */
-    fun resolveTeachingWeek(config: SemesterConfig, nowMs: Long): Int {
+    /**
+     * 不夹紧的原始教学周：< 1 表示尚未开学，> totalWeeks 表示本学期已结束。
+     * 提醒排程用它判断学期是否已经结束，避免结课后按最后一周的课表无限重复提醒。
+     */
+    fun rawTeachingWeek(config: SemesterConfig, nowMs: Long): Int {
         val gapDays = dayGap(semesterFirstMondayMs(config), nowMs)
-        val rawWeek = Math.floorDiv(gapDays, 7) + 1
+        return Math.floorDiv(gapDays, 7) + 1
+    }
+
+    /** 由开学日推算给定时刻处于第几教学周，夹紧到 [1, totalWeeks]（用于界面展示） */
+    fun resolveTeachingWeek(config: SemesterConfig, nowMs: Long): Int {
+        val rawWeek = rawTeachingWeek(config, nowMs)
         return rawWeek.coerceIn(1, config.totalWeeks.coerceAtLeast(1))
     }
 
