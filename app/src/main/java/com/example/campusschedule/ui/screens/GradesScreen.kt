@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.example.campusschedule.domain.GradeRules
 import com.example.campusschedule.model.GradeLevel
 import com.example.campusschedule.model.GradeRecord
+import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.EmptyStateCard
 import com.example.campusschedule.ui.components.OriginChip
@@ -48,32 +49,118 @@ import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.SegmentedControl
 import com.example.campusschedule.ui.components.SoftTag
 import com.example.campusschedule.ui.theme.Origin
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 private data class LevelColors(val container: Color, val content: Color)
 
-private data class TermGroup(
+private data class TermTab(
     val key: String,
     val label: String,
+    val shortLabel: String,
+    val yearLabel: String,
     val order: Long,
+    val isCurrent: Boolean,
     val grades: List<GradeRecord>
 )
 
-/** 按学年学期分组，按学年从新到旧、学期从后往前排序 */
-private fun buildTermGroups(grades: List<GradeRecord>): List<TermGroup> {
+private data class YearSection(val yearLabel: String, val terms: List<TermTab>)
+
+private data class CurrentTerm(
+    val key: String,
+    val label: String,
+    val shortLabel: String,
+    val yearLabel: String,
+    val order: Long
+)
+
+private fun yearLabelOf(xnm: String, termLabel: String): String {
+    val y = xnm.trim().toIntOrNull()
+    if (y != null) return "$y-${y + 1} 学年"
+    val match = Regex("(\\d{4}-\\d{4})").find(termLabel)
+    return if (match != null) "${match.groupValues[1]} 学年" else "其他学年"
+}
+
+private fun shortTermLabelOf(label: String): String {
+    val cleaned = label.trim()
+    val idx = cleaned.lastIndexOf(' ')
+    val tail = if (idx >= 0 && idx < cleaned.length - 1) cleaned.substring(idx + 1) else cleaned
+    return tail.ifBlank { cleaned }
+}
+
+/** 当前学年学期：优先按学期配置的开学日期推算（春季开学→上一学年第二学期，秋季→本学年第一学期），缺省按系统日期 */
+private fun resolveCurrentTerm(config: SemesterConfig): CurrentTerm {
+    var year: Int
+    var xqm: String
+    if (config.startDateMs > 0L) {
+        val d = Instant.ofEpochMilli(config.startDateMs).atZone(ZoneId.systemDefault()).toLocalDate()
+        if (d.monthValue <= 6) {
+            year = d.year - 1
+            xqm = "12"
+        } else {
+            year = d.year
+            xqm = "3"
+        }
+    } else {
+        val now = LocalDate.now()
+        when {
+            now.monthValue >= 8 -> { year = now.year; xqm = "3" }
+            now.monthValue <= 1 -> { year = now.year - 1; xqm = "3" }
+            else -> { year = now.year - 1; xqm = "12" }
+        }
+    }
+    val label = GradeRules.termLabel(year.toString(), xqm)
+    val weight = if (xqm == "12") 2L else 1L
+    return CurrentTerm(
+        key = "$year-$xqm",
+        label = label,
+        shortLabel = shortTermLabelOf(label),
+        yearLabel = "$year-${year + 1} 学年",
+        order = year.toLong() * 10L + weight
+    )
+}
+
+/**
+ * 生成学期列表：成绩里出现过的学期 + 永远补上当前学期（即使本学期成绩未出/为 0 条）。
+ * 按新到旧排序（学年越大越新；同一学年内 第二学期 > 第一学期）。
+ */
+private fun buildTermTabs(grades: List<GradeRecord>, current: CurrentTerm): List<TermTab> {
     val grouped = LinkedHashMap<String, MutableList<GradeRecord>>()
     for (record in grades) {
         val key = GradeRules.termKey(record)
         grouped.getOrPut(key) { mutableListOf() }.add(record)
     }
-    return grouped.map { (key, list) ->
+    val tabs = grouped.map { (key, list) ->
         val sample = list.first()
-        TermGroup(
+        val label = GradeRules.termLabelOf(sample)
+        TermTab(
             key = key,
-            label = GradeRules.termLabelOf(sample),
+            label = label,
+            shortLabel = shortTermLabelOf(label),
+            yearLabel = yearLabelOf(sample.xnm, label),
             order = GradeRules.termSortOrder(sample),
+            isCurrent = false,
             grades = list
         )
-    }.sortedWith(compareByDescending<TermGroup> { it.order }.thenByDescending { it.label })
+    }.toMutableList()
+    val existingCurrentIndex = tabs.indexOfFirst { it.key == current.key || it.label == current.label }
+    if (existingCurrentIndex >= 0) {
+        tabs[existingCurrentIndex] = tabs[existingCurrentIndex].copy(isCurrent = true)
+    } else {
+        tabs.add(
+            TermTab(
+                key = current.key,
+                label = current.label,
+                shortLabel = current.shortLabel,
+                yearLabel = current.yearLabel,
+                order = current.order,
+                isCurrent = true,
+                grades = emptyList()
+            )
+        )
+    }
+    return tabs.sortedWith(compareByDescending<TermTab> { it.order }.thenByDescending { it.label })
 }
 
 private fun levelColors(level: String): LevelColors = when (level) {
@@ -295,6 +382,75 @@ private fun GradeCard(record: GradeRecord) {
 }
 
 @Composable
+private fun EmptyTermCard(
+    termLabel: String,
+    isCurrent: Boolean,
+    allEmpty: Boolean,
+    onAction: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(Origin.Blue, Color(0xFF72A3FF))))
+            .padding(horizontal = 20.dp, vertical = 20.dp)
+    ) {
+        Column {
+            Text(
+                text = "学期成绩",
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.86f)
+            )
+            Text(
+                text = termLabel,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Text(
+                text = when {
+                    isCurrent && allEmpty -> "本学期成绩尚未公布"
+                    isCurrent -> "本学期暂无成绩"
+                    else -> "该学期暂无成绩记录"
+                },
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Text(
+                text = when {
+                    isCurrent && allEmpty -> "成绩发布后在「导入与导出」重新登录教务抓取即可；也可以展开上方往年学年查看历史成绩。"
+                    isCurrent -> "可展开上方其他学年查看往期学期成绩，或重新抓取教务成绩。"
+                    else -> "可展开上方其他学年查看其他学期成绩，或重新抓取教务成绩。"
+                },
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.9f),
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            if (allEmpty || isCurrent) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    onClick = onAction,
+                    shape = RoundedCornerShape(50),
+                    color = Color.White
+                ) {
+                    Text(
+                        text = "去导入成绩",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Origin.Blue,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun GradesScreen(
     vm: AppViewModel,
     onOpenSchedule: () -> Unit,
@@ -308,22 +464,33 @@ fun GradesScreen(
 
     var filter by remember { mutableStateOf(0) }
     var selectedTermKey by remember { mutableStateOf("") }
-    val termGroups = remember(grades) { buildTermGroups(grades) }
-    val activeGroup = termGroups.firstOrNull { it.key == selectedTermKey } ?: termGroups.firstOrNull()
-    val termGrades = activeGroup?.grades ?: emptyList()
+    val currentTerm = remember(config.startDateMs) { resolveCurrentTerm(config) }
+    val termTabs = remember(grades, currentTerm) { buildTermTabs(grades, currentTerm) }
+    val yearSections = remember(termTabs) {
+        val map = LinkedHashMap<String, MutableList<TermTab>>()
+        for (tab in termTabs) {
+            map.getOrPut(tab.yearLabel) { mutableListOf() }.add(tab)
+        }
+        map.map { (yearLabel, terms) -> YearSection(yearLabel, terms) }
+    }
+    val activeTab = termTabs.firstOrNull { it.key == selectedTermKey }
+        ?: termTabs.firstOrNull { it.isCurrent }
+        ?: termTabs.firstOrNull()
+    var expandedYear by remember(termTabs) {
+        mutableStateOf(activeTab?.yearLabel ?: "")
+    }
+    val termGrades = activeTab?.grades ?: emptyList()
     val filterLabels = listOf("全部", "优秀", "良好", "不及格", "未评定")
     val filterLevels = listOf(null, GradeLevel.EXCELLENT, GradeLevel.GOOD, GradeLevel.FAIL, GradeLevel.UNKNOWN)
     val filtered = if (filter == 0) termGrades else termGrades.filter { GradeRules.levelOf(it) == filterLevels[filter] }
     val pendingCount = tasks.count { !it.isDone }
-    val termText = activeGroup?.label ?: grades.firstOrNull()?.let { GradeRules.termLabelOf(it) } ?: config.semesterName
 
     Scaffold(
         containerColor = Origin.Bg,
         topBar = {
             OriginHeader(
                 title = "成绩",
-                subtitle = if (grades.isEmpty()) "各学期成绩 · 暂无记录"
-                else "各学期成绩 · ${termGroups.size} 个学期 · ${grades.size} 门课程"
+                subtitle = "各学期成绩 · ${termTabs.size} 个学期 · ${grades.size} 门课程"
             )
         },
         bottomBar = {
@@ -349,7 +516,90 @@ fun GradesScreen(
                 .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (grades.isEmpty()) {
+            // 学年 / 学期选择：学年标题是按键，可收起和展开对应学期的胶囊
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Origin.Card,
+                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (section in yearSections) {
+                        val isExpanded = expandedYear == section.yearLabel
+                        val containsActive = section.terms.any { it.key == activeTab?.key }
+                        Surface(
+                            onClick = {
+                                expandedYear = if (isExpanded) "" else section.yearLabel
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (containsActive) Origin.BlueSoft else Origin.Field,
+                            border = BorderStroke(
+                                1.dp,
+                                if (containsActive) Origin.BlueSoft2 else Origin.Line
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = section.yearLabel,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (containsActive) Origin.Blue else Origin.Ink
+                                    )
+                                    if (containsActive && activeTab != null) {
+                                        val countText = if (termGrades.isEmpty()) "暂无成绩" else "${termGrades.size} 门"
+                                        Text(
+                                            text = "${activeTab.shortLabel} · $countText",
+                                            fontSize = 11.sp,
+                                            color = Origin.Sub,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (isExpanded) "收起 ▴" else "展开 ▾",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (containsActive) Origin.Blue else Origin.Sub
+                                )
+                            }
+                        }
+                        if (isExpanded) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                for (term in section.terms) {
+                                    OriginChip(
+                                        text = if (term.grades.isEmpty()) "${term.shortLabel} · 暂无"
+                                        else "${term.shortLabel} · ${term.grades.size}",
+                                        selected = term.key == activeTab?.key,
+                                        onClick = {
+                                            selectedTermKey = term.key
+                                            filter = 0
+                                            expandedYear = section.yearLabel
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            val tab = activeTab
+            if (tab == null) {
                 EmptyStateCard(
                     icon = Icons.Default.Star,
                     title = "还没有成绩",
@@ -357,25 +607,15 @@ fun GradesScreen(
                     actionText = "去导入成绩",
                     onAction = onOpenImport
                 )
+            } else if (termGrades.isEmpty()) {
+                EmptyTermCard(
+                    termLabel = tab.label,
+                    isCurrent = tab.isCurrent,
+                    allEmpty = grades.isEmpty(),
+                    onAction = onOpenImport
+                )
             } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (group in termGroups) {
-                        OriginChip(
-                            text = "${group.label} · ${group.grades.size}",
-                            selected = group.key == activeGroup?.key,
-                            onClick = {
-                                selectedTermKey = group.key
-                                filter = 0
-                            }
-                        )
-                    }
-                }
-                GradeSummaryCard(grades = termGrades, termText = termText)
+                GradeSummaryCard(grades = termGrades, termText = tab.label)
                 SegmentedControl(
                     options = filterLabels,
                     selectedIndex = filter,
