@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "type": "full_backup",
+  "exportedAt": 1797600000000,
+  "semesterName": "2026-2027 第1学期",
+  "startDateMs": 1788105600000,
+  "totalWeeks": 20,
+  "courses": [
+    {
+      "courseId": "sample_c01",
+      "courseName": "高等数学",
+      "teacherName": "示例教师",
+      "locationName": "教学楼 A101",
+      "dayOfWeek": 1,
+      "startPeriod": 1,
+      "endPeriod": 2,
+      "startWeek": 1,
+      "endWeek": 16,
+      "weekSetText": "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16",
+      "weekType": 0,
+      "colorHex": "#3B6CFF",
+      "remarkText": ""
+    },
+    {
+      "courseId": "sample_c02",
+      "courseName": "大学英语",
+      "teacherName": "示例教师",
+      "locationName": "教学楼 B203",
+      "dayOfWeek": 3,
+      "startPeriod": 3,
+      "endPeriod": 4,
+      "startWeek": 1,
+      "endWeek": 16,
+      "weekSetText": "1,3,5,7,9,11,13,15",
+      "weekType": 1,
+      "colorHex": "#39B8A6",
+      "remarkText": ""
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "sample_t01",
+      "taskTitle": "高数作业第 1 章",
+      "taskKind": 0,
+      "relatedCourseId": "sample_c01",
+      "relatedCourseName": "高等数学",
+      "dueAtMs": 1797686400000,
+      "isDone": false,
+      "remarkText": ""
+    }
+  ],
+  "grades": [
+    {
+      "gradeId": "sample_01",
+      "courseName": "高等数学",
+      "courseCode": "2026001",
+      "scoreText": "92",
+      "numericScore": 92.0,
+      "credit": 4.0,
+      "gradePoint": 4.2,
+      "courseNature": "必修",
+      "teachingClass": "2026-2027-1-01",
+      "termLabel": "2026-2027 第一学期",
+      "importedAt": 1797600000000
+    },
+    {
+      "gradeId": "sample_02",
+      "courseName": "大学英语",
+      "courseCode": "2026002",
+      "scoreText": "88",
+      "numericScore": 88.0,
+      "credit": 3.0,
+      "gradePoint": 3.9,
+      "courseNature": "必修",
+      "teachingClass": "2026-2027-1-02",
+      "termLabel": "2026-2027 第一学期",
+      "importedAt": 1797600000000
+    }
+  ]
+}

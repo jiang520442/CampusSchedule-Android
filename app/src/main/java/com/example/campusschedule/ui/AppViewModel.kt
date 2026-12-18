@@ -13,9 +13,7 @@ import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.reminder.ReminderScheduler
 import com.example.campusschedule.util.BackupPayload
-import com.example.campusschedule.util.GradeBackupPayload
 import com.example.campusschedule.util.buildBackupJson
-import com.example.campusschedule.util.buildGradeBackupJson
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -146,45 +144,51 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         nowMs: Long
     ): ReminderScheduler.ReminderSession? = app.reminderScheduler.findNextSession(courses, conf, nowMs)
 
+    /** 导出全部数据为一份 JSON：课表 + 事项 + 成绩 + 学期配置 */
     suspend fun exportBackupJson(): String {
         val coursesNow = app.courseRepo.listAll()
         val tasksNow = app.taskRepo.listAll()
-        val conf = app.settingsStore.config.first()
-        return buildBackupJson(coursesNow, tasksNow, conf)
-    }
-
-    suspend fun exportGradeBackupJson(): String {
         val gradesNow = app.gradeRepo.listAll()
         val conf = app.settingsStore.config.first()
-        return buildGradeBackupJson(gradesNow, conf.semesterName)
+        return buildBackupJson(coursesNow, tasksNow, gradesNow, conf)
     }
 
-    /** 导入成绩备份：只整表替换成绩，不影响课程、事项与学期设置 */
-    suspend fun importGradeBackup(payload: GradeBackupPayload) {
-        app.gradeRepo.replaceAll(payload.grades)
-    }
-
-    /** 导入备份：课程 + 学期配置 +（备份含事项时）事项，单事务整表替换 */
+    /**
+     * 导入备份（单事务）：按 JSON 中实际包含的字段分别整表替换。
+     * - 仅 grades：只替换成绩，不动课程/事项/配置；
+     * - 仅 courses（旧版课表备份）：替换课程、配置，含 tasks 时同时替换事项；
+     * - courses + grades：课表、事项（如有）、成绩、配置一起替换；
+     * - 缺省的字段对应本机数据保持不变。
+     */
     suspend fun importBackup(payload: BackupPayload) {
         app.database.withTransaction {
-            val courseDao = app.database.courseDao()
-            courseDao.deleteAll()
-            courseDao.insertAll(payload.courses)
+            if (payload.courses != null) {
+                val courseDao = app.database.courseDao()
+                courseDao.deleteAll()
+                courseDao.insertAll(payload.courses)
+            }
             if (payload.tasks != null) {
                 val taskDao = app.database.taskDao()
                 taskDao.deleteAll()
                 taskDao.insertAll(payload.tasks)
             }
+            if (payload.grades != null) {
+                val gradeDao = app.database.gradeDao()
+                gradeDao.deleteAll()
+                gradeDao.insertAll(payload.grades)
+            }
         }
-        val current = app.settingsStore.config.first()
-        app.settingsStore.update(
-            current.copy(
-                semesterName = payload.semesterName,
-                startDateMs = payload.startDateMs,
-                totalWeeks = payload.totalWeeks
+        // 只有包含课表部分时才更新学期配置并重排提醒；纯成绩 JSON 不影响学期设置与闹钟
+        if (payload.courses != null) {
+            val current = app.settingsStore.config.first()
+            val updated = current.copy(
+                semesterName = payload.semesterName ?: current.semesterName,
+                startDateMs = payload.startDateMs ?: current.startDateMs,
+                totalWeeks = payload.totalWeeks ?: current.totalWeeks
             )
-        )
-        app.reminderScheduler.reschedule()
+            if (updated != current) app.settingsStore.update(updated)
+            app.reminderScheduler.reschedule()
+        }
     }
 
     /**

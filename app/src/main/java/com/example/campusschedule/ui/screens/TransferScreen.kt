@@ -50,10 +50,7 @@ import com.example.campusschedule.ui.components.OriginPrimaryButton
 import com.example.campusschedule.ui.components.SectionCard
 import com.example.campusschedule.ui.theme.Origin
 import com.example.campusschedule.util.BackupPayload
-import com.example.campusschedule.util.GradeBackupPayload
-import com.example.campusschedule.util.detectBackupKind
 import com.example.campusschedule.util.parseBackupJson
-import com.example.campusschedule.util.parseGradeBackupJson
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -105,44 +102,18 @@ fun TransferScreen(
     var exporting by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var parsed by remember { mutableStateOf<BackupPayload?>(null) }
-    var parsedGrade by remember { mutableStateOf<GradeBackupPayload?>(null) }
     var parseError by remember { mutableStateOf("") }
     var showConfirm by remember { mutableStateOf(false) }
-    var showGradeConfirm by remember { mutableStateOf(false) }
-    var gradeExporting by remember { mutableStateOf(false) }
-    var gradeExportInfo by remember { mutableStateOf("") }
-    var gradeExportPath by remember { mutableStateOf("") }
 
-    // 自动区分课表备份（courses）与成绩备份（grades），分别导入，互不影响
+    // 统一解析：文件含哪些部分就导入哪些部分（仅课表 / 仅成绩 / 课表+成绩+事项+配置均可）
     val applyParsed: (String) -> Unit = { text ->
-        when (detectBackupKind(text)) {
-            "grade" -> {
-                val result = parseGradeBackupJson(text)
-                if (result == null) {
-                    parsedGrade = null
-                    parseError = "不是有效的成绩备份格式"
-                } else {
-                    parsed = null
-                    parsedGrade = result
-                    parseError = ""
-                }
-            }
-            "schedule" -> {
-                val result = parseBackupJson(text, AppConstants.COURSE_COLORS[0])
-                if (result == null) {
-                    parsed = null
-                    parseError = "不是有效的课表备份格式"
-                } else {
-                    parsedGrade = null
-                    parsed = result
-                    parseError = ""
-                }
-            }
-            else -> {
-                parsed = null
-                parsedGrade = null
-                parseError = "不是有效的备份格式：只支持课表备份或成绩备份 JSON"
-            }
+        val result = parseBackupJson(text, AppConstants.COURSE_COLORS[0])
+        if (result == null || !result.hasAnything) {
+            parsed = null
+            parseError = "不是有效的备份格式：需包含 courses / tasks / grades 中至少一个字段"
+        } else {
+            parsed = result
+            parseError = ""
         }
     }
 
@@ -196,8 +167,8 @@ fun TransferScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionCard(
-                title = "导出课表",
-                subtitle = "把课程、事项与学期配置打包成 JSON，写入应用私有目录并复制到剪贴板"
+                title = "导出全部数据",
+                subtitle = "把课表、事项、成绩与学期配置打包成一份 JSON，写入应用私有目录并复制到剪贴板"
             ) {
                 OriginPrimaryButton(
                     text = if (exporting) "导出中…" else "导出并复制到剪贴板",
@@ -208,10 +179,10 @@ fun TransferScreen(
                         scope.launch {
                             try {
                                 val json = vm.exportBackupJson()
-                                val file = File(context.filesDir, "schedule-backup.json")
+                                val file = File(context.filesDir, "ff-backup.json")
                                 file.writeText(json, Charsets.UTF_8)
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("课程表备份", json))
+                                clipboard.setPrimaryClip(ClipData.newPlainText("ff课程表备份", json))
                                 exportPath = file.absolutePath
                                 exportInfo = "已导出并复制到剪贴板（${json.length} 字符）"
                                 Toast.makeText(context, "已导出并复制到剪贴板", Toast.LENGTH_SHORT).show()
@@ -244,56 +215,8 @@ fun TransferScreen(
             }
 
             SectionCard(
-                title = "导出成绩",
-                subtitle = "把本学期成绩单独打包成 JSON，写入应用私有目录并复制到剪贴板"
-            ) {
-                OriginPrimaryButton(
-                    text = if (gradeExporting) "导出中…" else "导出成绩并复制到剪贴板",
-                    enabled = !gradeExporting,
-                    onClick = {
-                        if (gradeExporting) return@OriginPrimaryButton
-                        gradeExporting = true
-                        scope.launch {
-                            try {
-                                val json = vm.exportGradeBackupJson()
-                                val file = File(context.filesDir, "grades-backup.json")
-                                file.writeText(json, Charsets.UTF_8)
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("成绩备份", json))
-                                gradeExportPath = file.absolutePath
-                                gradeExportInfo = "已导出并复制到剪贴板（${json.length} 字符）"
-                                Toast.makeText(context, "已导出成绩并复制到剪贴板", Toast.LENGTH_SHORT).show()
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "导出成绩失败：${e.message}", Toast.LENGTH_SHORT).show()
-                            } finally {
-                                gradeExporting = false
-                            }
-                        }
-                    }
-                )
-                if (gradeExportInfo.isNotEmpty()) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = Origin.BlueSoft) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(
-                                text = gradeExportInfo,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Origin.Blue
-                            )
-                            Text(
-                                text = "文件：$gradeExportPath",
-                                fontSize = 11.sp,
-                                color = Origin.Sub,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            SectionCard(
                 title = "导入课表 / 成绩",
-                subtitle = "自动识别课表备份或成绩备份，分别导入互不影响；确认前不会写入"
+                subtitle = "自动识别完整备份、单独课表或单独成绩 JSON，按文件包含的内容分别替换；确认前不会写入"
             ) {
                 TransferActionTile(
                     symbol = "教",
@@ -316,6 +239,11 @@ fun TransferScreen(
 
                 val payload = parsed
                 if (payload != null) {
+                    val summaryParts = buildList {
+                        payload.courses?.let { add("${it.size} 门课程") }
+                        payload.tasks?.let { add("${it.size} 个事项") }
+                        payload.grades?.let { add("${it.size} 条成绩") }
+                    }.joinToString("、")
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = Origin.BlueSoft,
@@ -325,80 +253,87 @@ fun TransferScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            val taskPart = if (payload.tasks != null) "、${payload.tasks.size} 个事项" else "（旧版备份不含事项）"
                             Text(
-                                text = "识别到 ${payload.courses.size} 门课程$taskPart",
+                                text = "识别到 $summaryParts",
                                 color = Origin.Blue,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp
                             )
-                            Text(
-                                text = "学期：${payload.semesterName} · 开学 ${com.example.campusschedule.domain.formatDate(payload.startDateMs)} · 共 ${payload.totalWeeks} 周",
-                                fontSize = 12.sp,
-                                color = Origin.Sub
-                            )
-                            for (name in payload.courses.take(5).map { it.courseName }) {
-                                Text(text = "· $name", fontSize = 12.sp, color = Origin.Sub)
-                            }
-                            if (payload.courses.size > 5) {
+                            if (payload.hasConfig) {
+                                val configText = buildList {
+                                    payload.semesterName?.let { add("学期：$it") }
+                                    payload.startDateMs?.let {
+                                        add("开学 ${com.example.campusschedule.domain.formatDate(it)}")
+                                    }
+                                    payload.totalWeeks?.let { add("共 $it 周") }
+                                }.joinToString(" · ")
                                 Text(
-                                    text = "…等共 ${payload.courses.size} 门",
+                                    text = configText,
                                     fontSize = 12.sp,
                                     color = Origin.Sub
                                 )
                             }
+                            if (payload.courses != null) {
+                                if (payload.courses.isEmpty()) {
+                                    Text(
+                                        text = "· 课表为空（导入后将清空当前课程）",
+                                        fontSize = 12.sp,
+                                        color = Origin.Sub
+                                    )
+                                } else {
+                                    for (name in payload.courses.take(5).map { it.courseName }) {
+                                        Text(text = "· $name", fontSize = 12.sp, color = Origin.Sub)
+                                    }
+                                    if (payload.courses.size > 5) {
+                                        Text(
+                                            text = "…等共 ${payload.courses.size} 门课程",
+                                            fontSize = 12.sp,
+                                            color = Origin.Sub
+                                        )
+                                    }
+                                }
+                                if (payload.tasks == null) {
+                                    Text(
+                                        text = "事项：本文件不含事项字段，导入时保留本机事项",
+                                        fontSize = 11.sp,
+                                        color = Origin.Faint
+                                    )
+                                }
+                            }
+                            if (payload.grades != null) {
+                                if (payload.grades.isEmpty()) {
+                                    Text(
+                                        text = "· 成绩为空（导入后将清空当前成绩）",
+                                        fontSize = 12.sp,
+                                        color = Origin.Sub
+                                    )
+                                } else {
+                                    for (g in payload.grades.take(5)) {
+                                        Text(
+                                            text = "· ${g.courseName} ${GradeRules.scoreDisplay(g)}（${GradeRules.levelLabel(GradeRules.levelOf(g))}）",
+                                            fontSize = 12.sp,
+                                            color = Origin.Sub
+                                        )
+                                    }
+                                    if (payload.grades.size > 5) {
+                                        Text(
+                                            text = "…等共 ${payload.grades.size} 条成绩",
+                                            fontSize = 12.sp,
+                                            color = Origin.Sub
+                                        )
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.height(6.dp))
+                            val importLabel = when {
+                                payload.hasCourses && payload.hasGrades -> "确认导入课表与成绩"
+                                payload.hasCourses -> "确认导入课表"
+                                else -> "确认导入成绩"
+                            }
                             OriginPrimaryButton(
-                                text = if (importing) "导入中…" else "确认导入",
+                                text = if (importing) "导入中…" else importLabel,
                                 enabled = !importing,
                                 onClick = { showConfirm = true }
-                            )
-                        }
-                    }
-                }
-                val gradePayload = parsedGrade
-                if (gradePayload != null) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Origin.BlueSoft,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "识别到成绩文件 · ${gradePayload.grades.size} 条成绩",
-                                color = Origin.Blue,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp
-                            )
-                            if (gradePayload.semesterName.isNotBlank()) {
-                                Text(
-                                    text = "学期：${gradePayload.semesterName}",
-                                    fontSize = 12.sp,
-                                    color = Origin.Sub
-                                )
-                            }
-                            for (g in gradePayload.grades.take(5)) {
-                                Text(
-                                    text = "· ${g.courseName} ${GradeRules.scoreDisplay(g)}（${GradeRules.levelLabel(GradeRules.levelOf(g))}）",
-                                    fontSize = 12.sp,
-                                    color = Origin.Sub
-                                )
-                            }
-                            if (gradePayload.grades.size > 5) {
-                                Text(
-                                    text = "…等共 ${gradePayload.grades.size} 条",
-                                    fontSize = 12.sp,
-                                    color = Origin.Sub
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            OriginPrimaryButton(
-                                text = if (importing) "导入中…" else "确认导入成绩",
-                                enabled = !importing,
-                                onClick = { showGradeConfirm = true }
                             )
                         }
                     }
@@ -414,7 +349,7 @@ fun TransferScreen(
             }
 
             Text(
-                text = "说明：备份格式为 JSON，课表备份含 courses 字段，成绩备份含 grades 字段，导入时会自动识别并分别替换；本应用不解析 xlsx，PDF 课表需先在电脑端转成 JSON 再导入。",
+                text = "说明：导出的 JSON 是一份完整备份，包含 courses（课表）、tasks（事项）、grades（成绩）以及学期配置。导入时自动识别文件内容：只有课表 → 只导入课表与配置；只有成绩 → 只导入成绩；两者都有 → 全部导入；文件缺少的部分保持本机数据不变；兼容旧版鸿蒙课表备份与单独成绩 JSON。本应用不解析 xlsx，PDF 课表需先在电脑端转成 JSON 再导入。",
                 fontSize = 11.sp,
                 color = Origin.Faint,
                 lineHeight = 17.sp,
@@ -423,37 +358,29 @@ fun TransferScreen(
         }
     }
 
-    if (showGradeConfirm && parsedGrade != null) {
-        val payload = parsedGrade!!
-        ConfirmDialog(
-            title = "确认导入成绩",
-            message = "将用备份中的 ${payload.grades.size} 条成绩替换当前全部成绩，不影响课程、事项与学期配置。此操作不可撤销。",
-            confirmText = "确定导入",
-            onDismiss = { showGradeConfirm = false },
-            onConfirm = {
-                if (!importing) {
-                    importing = true
-                    scope.launch {
-                        try {
-                            vm.importGradeBackup(payload)
-                            Toast.makeText(context, "已导入 ${payload.grades.size} 条成绩", Toast.LENGTH_SHORT).show()
-                            parsedGrade = null
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "导入成绩失败，已回滚：${e.message}", Toast.LENGTH_SHORT).show()
-                        } finally {
-                            importing = false
-                        }
-                    }
-                }
-            }
-        )
-    }
-
     if (showConfirm && parsed != null) {
         val payload = parsed!!
+        val replaceParts = buildList {
+            payload.courses?.let { add("${it.size} 门课程") }
+            payload.tasks?.let { add("${it.size} 个事项") }
+            payload.grades?.let { add("${it.size} 条成绩") }
+        }.joinToString("、")
+        val message = buildString {
+            append("将用备份中的 $replaceParts 替换本机对应数据")
+            if (payload.courses != null && payload.hasConfig) {
+                append("，并覆盖学期配置（学期名称、开学日、总周数）")
+            }
+            if (payload.courses != null && payload.tasks == null) {
+                append("；本文件不含事项，现有事项保持不变")
+            }
+            if (payload.grades != null && payload.courses == null) {
+                append("；不影响课程、事项与学期配置")
+            }
+            append("。此操作不可撤销。")
+        }
         ConfirmDialog(
             title = "确认导入",
-            message = "将用备份中的 ${payload.courses.size} 门课程替换当前全部课程，并覆盖学期配置（学期名称、开学日、总周数）。此操作不可撤销。",
+            message = message,
             confirmText = "确定导入",
             onDismiss = { showConfirm = false },
             onConfirm = {
@@ -462,7 +389,12 @@ fun TransferScreen(
                     scope.launch {
                         try {
                             vm.importBackup(payload)
-                            Toast.makeText(context, "已导入 ${payload.courses.size} 门课程", Toast.LENGTH_SHORT).show()
+                            val importedParts = buildList {
+                                payload.courses?.let { add("${it.size} 门课程") }
+                                payload.tasks?.let { add("${it.size} 个事项") }
+                                payload.grades?.let { add("${it.size} 条成绩") }
+                            }.joinToString("、")
+                            Toast.makeText(context, "已导入 $importedParts", Toast.LENGTH_SHORT).show()
                             parsed = null
                         } catch (e: Exception) {
                             Toast.makeText(context, "导入失败，已回滚：${e.message}", Toast.LENGTH_SHORT).show()
@@ -562,7 +494,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 FeatureItem("成绩", "成绩页汇总平均分、学分与优秀/良好/不及格统计；等级按 <60 不及格、60–79 良好、80–100 优秀")
                 FeatureItem("作业与考试", "分类筛选、截止倒计时、完成勾选、关联课程、删除")
                 FeatureItem("课前提醒", "系统闹钟 + 常驻通知，只提醒本周实际开课；单双周与结课后不误响，上课后自动消失")
-                FeatureItem("数据备份", "课表与成绩 JSON 分别导出（文件 + 剪贴板）、自动识别导入、旧版鸿蒙备份兼容")
+                FeatureItem("数据备份", "一份 JSON 打包课表、事项、成绩与学期配置（文件 + 剪贴板）；导入自动识别完整备份 / 单独课表 / 单独成绩，只替换文件实际包含的部分，兼容旧版鸿蒙备份")
             }
 
             SectionCard(title = "数据与隐私") {
