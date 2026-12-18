@@ -3,6 +3,7 @@ package com.example.campusschedule.data
 import androidx.room.withTransaction
 import com.example.campusschedule.model.CampusTaskItem
 import com.example.campusschedule.model.Course
+import com.example.campusschedule.model.GradeRecord
 import kotlinx.coroutines.flow.Flow
 
 class CourseRepository(private val db: AppDatabase) {
@@ -31,5 +32,22 @@ class TaskRepository(private val db: AppDatabase) {
     suspend fun getById(taskId: String): CampusTaskItem? = dao.getById(taskId)
     suspend fun save(task: CampusTaskItem) = dao.upsert(task)
     suspend fun delete(taskId: String) = dao.deleteById(taskId)
+    suspend fun deleteAll() = dao.deleteAll()
+}
+
+class GradeRepository(private val db: AppDatabase) {
+    private val dao = db.gradeDao()
+
+    fun observeAll(): Flow<List<GradeRecord>> = dao.observeAll()
+    suspend fun listAll(): List<GradeRecord> = dao.listAll()
+
+    /** 整表替换，单事务：失败自动回滚 */
+    suspend fun replaceAll(grades: List<GradeRecord>) {
+        db.withTransaction {
+            dao.deleteAll()
+            dao.insertAll(grades)
+        }
+    }
+
     suspend fun deleteAll() = dao.deleteAll()
 }

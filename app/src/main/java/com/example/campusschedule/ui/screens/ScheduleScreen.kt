@@ -113,6 +113,7 @@ fun ScheduleScreen(
     onAddCourse: () -> Unit,
     onCourseClick: (String) -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenGrades: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val courses by vm.courses.collectAsState()
@@ -155,7 +156,8 @@ fun ScheduleScreen(
                 onSelect = { index ->
                     when (index) {
                         1 -> onOpenTasks()
-                        2 -> onOpenSettings()
+                        2 -> onOpenGrades()
+                        3 -> onOpenSettings()
                     }
                 }
             )

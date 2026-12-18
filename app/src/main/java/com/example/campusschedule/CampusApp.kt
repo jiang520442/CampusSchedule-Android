@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.util.Log
 import com.example.campusschedule.data.AppDatabase
 import com.example.campusschedule.data.CourseRepository
+import com.example.campusschedule.data.GradeRepository
 import com.example.campusschedule.data.SettingsStore
 import com.example.campusschedule.data.TaskRepository
 import com.example.campusschedule.reminder.REMINDER_CHANNEL_ID
@@ -20,6 +21,7 @@ class CampusApp : Application() {
     val database: AppDatabase by lazy { AppDatabase.getInstance(this) }
     val courseRepo: CourseRepository by lazy { CourseRepository(database) }
     val taskRepo: TaskRepository by lazy { TaskRepository(database) }
+    val gradeRepo: GradeRepository by lazy { GradeRepository(database) }
     val settingsStore: SettingsStore by lazy { SettingsStore(this) }
     val reminderScheduler: ReminderScheduler by lazy { ReminderScheduler(this) }
 

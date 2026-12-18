@@ -13,7 +13,6 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,8 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.campusschedule.domain.GradeRules
+import com.example.campusschedule.domain.ZfGradeParser
 import com.example.campusschedule.domain.ZfScheduleParser
 import com.example.campusschedule.model.Course
+import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.OriginPrimaryButton
@@ -68,12 +70,18 @@ private const val ZF_ENTRY_URL =
     "https://jw.unn.edu.cn/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N253508&layout=default"
 private const val ZF_GNMKDM = "N253508"
 
+/** 成绩查询模块功能码：cjcx_cxDgXscj.html?gnmkdm=N305005 */
+private const val ZF_GRADE_GNMKDM = "N305005"
+
 /** 页面状态集中在普通类里，供 JS 桥（后台线程）回调时安全更新 Compose 状态 */
 private class ZfImportUiState {
     var statusText by mutableStateOf("请在下方使用学号与密码登录教务系统")
     var errorText by mutableStateOf("")
     var fieldHint by mutableStateOf("")
     var parsedCourses by mutableStateOf<List<Course>?>(null)
+    var parsedGrades by mutableStateOf<List<GradeRecord>?>(null)
+    var gradeErrorText by mutableStateOf("")
+    var gradeFieldHint by mutableStateOf("")
 
     fun handlePayload(payload: String) {
         try {
@@ -81,21 +89,69 @@ private class ZfImportUiState {
             val kb = wrapper.optString("kb", "")
             val xnm = wrapper.optString("xnm", "")
             val xqm = wrapper.optString("xqm", "")
-            Log.i(TAG, "正方课表回传 kb=${kb.length} 字节 学期=$xnm-$xqm")
+            val gradesRaw = wrapper.optString("grades", "")
+            val gradeFetchError = wrapper.optString("gradeError", "")
+            Log.i(TAG, "正方回传 kb=${kb.length} 字节 grades=${gradesRaw.length} 字节 学期=$xnm-$xqm")
+
             val courses = ZfScheduleParser.parseZfSchedule(kb)
             if (courses == null) {
                 fieldHint = ZfScheduleParser.describeZfFields(kb)
                 errorText = "未解析到课程：可能未登录，或学期参数不匹配"
                 parsedCourses = null
             } else {
+                Log.i(
+                    TAG,
+                    "课表解析 ${courses.size} 条，周次样本: ${ZfScheduleParser.describeWeekSamples(kb)}"
+                )
                 parsedCourses = courses
                 fieldHint = ""
                 errorText = ""
-                statusText = "识别到 ${courses.size} 条课程记录"
+            }
+
+            var gradeError: String
+            var gradeHint = ""
+            val grades: List<GradeRecord>? = when {
+                gradeFetchError.isNotBlank() -> {
+                    gradeError = "成绩请求失败：$gradeFetchError"
+                    null
+                }
+                gradesRaw.isBlank() -> {
+                    gradeError = "成绩未返回内容（可能登录态失效）"
+                    null
+                }
+                else -> {
+                    val parsed = ZfGradeParser.parseZfGrades(gradesRaw, xnm, xqm)
+                    if (parsed == null) {
+                        gradeHint = ZfGradeParser.describeZfFields(gradesRaw)
+                        gradeError = "成绩未解析：成绩接口字段可能与预期不同"
+                        null
+                    } else {
+                        gradeError = ""
+                        parsed
+                    }
+                }
+            }
+            parsedGrades = grades
+            gradeErrorText = gradeError
+            gradeFieldHint = gradeHint
+
+            val parts = mutableListOf<String>()
+            if (courses != null) parts.add("课表 ${courses.size} 条")
+            if (grades != null) {
+                parts.add(if (grades.isEmpty()) "本学期暂无成绩" else "成绩 ${grades.size} 条")
+            }
+            statusText = if (parts.isEmpty()) {
+                "未识别到数据，请确认已登录并处于课表或成绩查询页"
+            } else {
+                "识别到 " + parts.joinToString("、")
             }
         } catch (e: Exception) {
             errorText = "回传数据格式异常：${e.message}"
             parsedCourses = null
+            parsedGrades = null
+            gradeErrorText = ""
+            gradeFieldHint = ""
+            statusText = "识别失败"
         }
     }
 }
@@ -117,25 +173,46 @@ class ZfJsBridge(
     }
 }
 
-/** 注入脚本：与鸿蒙版逻辑一致（仅 /kbcx/ 页面执行，读学期参数，带 Cookie 请求两个接口） */
+/**
+ * 注入脚本（与课表抓取同一技术模式）：
+ * 仅在 /kbcx/ 或 /cjcx/ 页面执行；读取当前学年学期，
+ * 带 Cookie 并发请求课表两个接口 + 本学期成绩接口（cjcx_cxXsgrcj, gnmkdm=N305005）。
+ */
 private fun buildInjectScript(): String = """
 (function(){
   var href=location.href;
   if(href.indexOf('login_slogin')>=0){return 'zf-login';}
-  if(href.indexOf('/kbcx/')<0){return 'not-kb-page';}
+  var isKb=href.indexOf('/kbcx/')>=0;
+  var isCj=href.indexOf('/cjcx/')>=0;
+  if(!isKb && !isCj){return 'not-kb-page';}
   if(window.__zfStarted){return 'skip';}
   window.__zfStarted=true;
   function val(s){var e=document.querySelector(s);return e&&e.value?e.value:'';}
-  var xnm=val('#xnm_id')||val('select[name=xnm]')||val('#xnm');
-  var xqm=val('#xqm_id')||val('select[name=xqm]')||val('#xqm');
-  if(!xnm){xnm=String(new Date().getFullYear());}
-  if(!xqm){xqm='3';}
+  var domXnm=val('#xnm_id')||val('select[name=xnm]')||val('#xnm')||val('input[name=xnm]');
+  var domXqm=val('#xqm_id')||val('select[name=xqm]')||val('#xqm')||val('input[name=xqm]');
+  // 页面没有学期字段时按日期推算当前学年学期（8月-次年1月=第一学期，2-7月=第二学期）
+  var d=new Date();var y=d.getFullYear();var m=d.getMonth()+1;
+  var cur=(m>=8)?{xnm:String(y),xqm:'3'}:(m<=1?{xnm:String(y-1),xqm:'3'}:{xnm:String(y-1),xqm:'12'});
+  var kbXnm,kbXqm,gXnm,gXqm;
+  if(isCj){
+    // 在成绩页：成绩按页面所选学期抓取；课表始终用当前学期，避免在成绩页切换旧学期时把课表也带偏
+    gXnm=domXnm||cur.xnm; gXqm=domXqm||cur.xqm;
+    kbXnm=cur.xnm; kbXqm=cur.xqm;
+  } else {
+    kbXnm=domXnm||cur.xnm; kbXqm=domXqm||cur.xqm;
+    gXnm=kbXnm; gXqm=kbXqm;
+  }
   function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:b,credentials:'include'}).then(function(r){return r.text();});}
+  var gradeErr='';
+  var gradeUrl='/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=$ZF_GRADE_GNMKDM';
+  var gradeBody='xnm='+encodeURIComponent(gXnm)+'&xqm='+encodeURIComponent(gXqm)+'&_search=false&nd='+Date.now()+'&queryModel.showCount=100&queryModel.currentPage=1&queryModel.sortName=&queryModel.sortOrder=asc&time=0';
+  var gradePromise=post(gradeUrl,gradeBody).catch(function(e){gradeErr=String(e);return '';});
   Promise.all([
-    post('/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=$ZF_GNMKDM','xnm='+xnm+'&xqm='+xqm+'&kzlx=ck&xsdm='),
-    post('/kbcx/xskbcx_cxRjc.html?gnmkdm=$ZF_GNMKDM','xnm='+xnm+'&xqm='+xqm+'&kzlx=ck')
+    post('/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=$ZF_GNMKDM','xnm='+encodeURIComponent(kbXnm)+'&xqm='+encodeURIComponent(kbXqm)+'&kzlx=ck&xsdm='),
+    post('/kbcx/xskbcx_cxRjc.html?gnmkdm=$ZF_GNMKDM','xnm='+encodeURIComponent(kbXnm)+'&xqm='+encodeURIComponent(kbXqm)+'&kzlx=ck'),
+    gradePromise
   ]).then(function(r){
-    if(typeof zfBridge!=='undefined'){zfBridge.deliverSchedule(JSON.stringify({kb:r[0],rjc:r[1],xnm:xnm,xqm:xqm}));}
+    if(typeof zfBridge!=='undefined'){zfBridge.deliverSchedule(JSON.stringify({kb:r[0],rjc:r[1],grades:r[2],xnm:gXnm,xqm:gXqm,gradeError:gradeErr}));}
   }).catch(function(e){
     if(typeof zfBridge!=='undefined'){zfBridge.reportFailure(String(e));}
   });
@@ -208,11 +285,12 @@ fun ZfImportScreen(
                     uiState.errorText = ""
                 }
                 "started" -> {
-                    uiState.statusText = "正在读取课表…"
+                    uiState.statusText = "正在读取课表与成绩…"
                     uiState.errorText = ""
+                    uiState.gradeErrorText = ""
                 }
                 "not-kb-page" -> {
-                    uiState.statusText = "登录后请进入「信息查询 → 学生课表查询」页面"
+                    uiState.statusText = "登录后请进入「信息查询 → 学生课表查询」或「成绩查询」页面"
                 }
             }
         }
@@ -266,7 +344,7 @@ fun ZfImportScreen(
         topBar = {
             OriginHeader(
                 title = "从教务系统导入",
-                subtitle = "使用学号密码登录后自动识别课表",
+                subtitle = "使用学号密码登录后同时识别课表与本学期成绩",
                 onBack = onBack
             )
         }
@@ -312,7 +390,22 @@ fun ZfImportScreen(
                     }
                     if (uiState.fieldHint.isNotEmpty()) {
                         Text(
-                            text = "字段: ${uiState.fieldHint}",
+                            text = "课表字段: ${uiState.fieldHint}",
+                            fontSize = 10.sp,
+                            color = Origin.Sub,
+                            maxLines = 2
+                        )
+                    }
+                    if (uiState.gradeErrorText.isNotEmpty()) {
+                        Text(
+                            text = uiState.gradeErrorText,
+                            fontSize = 12.sp,
+                            color = Origin.Warm
+                        )
+                    }
+                    if (uiState.gradeFieldHint.isNotEmpty()) {
+                        Text(
+                            text = "成绩字段: ${uiState.gradeFieldHint}",
                             fontSize = 10.sp,
                             color = Origin.Sub,
                             maxLines = 2
@@ -346,8 +439,9 @@ fun ZfImportScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val parsed = uiState.parsedCourses
-                if (parsed == null) {
+                val coursesNow = uiState.parsedCourses
+                val gradesNow = uiState.parsedGrades
+                if (coursesNow == null && gradesNow == null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -396,6 +490,7 @@ fun ZfImportScreen(
                             enabled = pageReady,
                             onClick = {
                                 uiState.errorText = ""
+                                uiState.gradeErrorText = ""
                                 uiState.statusText = "正在重新识别…"
                                 injectFetch(webView)
                             },
@@ -413,43 +508,91 @@ fun ZfImportScreen(
                         )
                     }
                 } else {
+                    val summary = buildList {
+                        if (coursesNow != null) add("${coursesNow.size} 条课程记录")
+                        if (gradesNow != null) {
+                            add(if (gradesNow.isEmpty()) "本学期暂无成绩" else "${gradesNow.size} 条成绩记录")
+                        }
+                    }.joinToString("、")
                     Text(
-                        text = "识别到 ${parsed.size} 条课程记录",
+                        text = "识别到 $summary",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Origin.Blue
                     )
-                    val names = parsed.take(5).map { it.courseName }.joinToString("、")
-                    Text(
-                        text = "$names${if (parsed.size > 5) " 等" else ""}",
-                        fontSize = 12.sp,
-                        color = Origin.Sub,
-                        maxLines = 2
-                    )
-                    Text(
-                        text = "同一门课的多个时段会各自成条；无固定时段的课程（如网络课）不会导入。",
-                        fontSize = 11.sp,
-                        color = Origin.Faint
-                    )
-                    OriginPrimaryButton(
-                        text = if (importing) "导入中…" else "确认导入",
-                        enabled = !importing,
-                        onClick = {
-                            if (importing) return@OriginPrimaryButton
-                            importing = true
-                            scope.launch {
-                                try {
-                                    vm.importZfCourses(parsed)
-                                    Toast.makeText(context, "已导入 ${parsed.size} 条课程记录", Toast.LENGTH_SHORT).show()
-                                    onBack()
-                                } catch (e: Exception) {
-                                    uiState.errorText = "导入失败，已回滚：${e.message}"
-                                } finally {
-                                    importing = false
+                    if (coursesNow != null) {
+                        val names = coursesNow.take(4).map { it.courseName }.joinToString("、")
+                        Text(
+                            text = "课程：$names${if (coursesNow.size > 4) " 等" else ""}",
+                            fontSize = 12.sp,
+                            color = Origin.Sub,
+                            maxLines = 2
+                        )
+                    }
+                    if (gradesNow != null && gradesNow.isNotEmpty()) {
+                        val gradePreview = gradesNow.take(4).joinToString("、") {
+                            "${it.courseName} ${GradeRules.scoreDisplay(it)}"
+                        }
+                        Text(
+                            text = "成绩：$gradePreview${if (gradesNow.size > 4) " 等" else ""}",
+                            fontSize = 12.sp,
+                            color = Origin.Sub,
+                            maxLines = 2
+                        )
+                    }
+                    if (uiState.gradeErrorText.isNotEmpty()) {
+                        Text(
+                            text = uiState.gradeErrorText,
+                            fontSize = 11.sp,
+                            color = Origin.Warm
+                        )
+                    }
+                    val hasAnything = coursesNow != null || !gradesNow.isNullOrEmpty()
+                    if (hasAnything) {
+                        Text(
+                            text = "确认后将同时替换当前课表与成绩（分别入库）；本学期暂无成绩时不会清空已有成绩。",
+                            fontSize = 11.sp,
+                            color = Origin.Faint,
+                            lineHeight = 16.sp
+                        )
+                        val buttonText = when {
+                            coursesNow != null && !gradesNow.isNullOrEmpty() -> "确认导入课表与成绩"
+                            coursesNow != null -> "确认导入课表"
+                            else -> "确认导入成绩"
+                        }
+                        OriginPrimaryButton(
+                            text = if (importing) "导入中…" else buttonText,
+                            enabled = !importing,
+                            onClick = {
+                                if (importing) return@OriginPrimaryButton
+                                importing = true
+                                scope.launch {
+                                    try {
+                                        val coursesToImport = uiState.parsedCourses
+                                        val gradesToImport = uiState.parsedGrades?.takeIf { it.isNotEmpty() }
+                                        vm.importZfData(coursesToImport, gradesToImport)
+                                        val msg = buildString {
+                                            append("已导入")
+                                            coursesToImport?.let { append(" ${it.size} 条课程") }
+                                            gradesToImport?.let { g -> append("、${g.size} 条成绩") }
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        onBack()
+                                    } catch (e: Exception) {
+                                        uiState.errorText = "导入失败，已回滚：${e.message}"
+                                    } finally {
+                                        importing = false
+                                    }
                                 }
                             }
-                        }
-                    )
+                        )
+                    } else {
+                        Text(
+                            text = "没有可导入的数据：本次未解析到课表，本学期也暂无成绩。",
+                            fontSize = 12.sp,
+                            color = Origin.Warm
+                        )
+                    }
                 }
             }
         }

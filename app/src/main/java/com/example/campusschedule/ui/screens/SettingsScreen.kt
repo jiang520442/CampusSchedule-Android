@@ -176,6 +176,7 @@ fun SettingsScreen(
     vm: AppViewModel,
     onOpenSchedule: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenGrades: () -> Unit,
     onOpenTransfer: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
@@ -232,12 +233,13 @@ fun SettingsScreen(
         },
         bottomBar = {
             OriginDock(
-                selected = 2,
+                selected = 3,
                 badgeCount = pendingTotal,
                 onSelect = { index ->
                     when (index) {
                         0 -> onOpenSchedule()
                         1 -> onOpenTasks()
+                        2 -> onOpenGrades()
                     }
                 }
             )
@@ -599,7 +601,7 @@ fun SettingsScreen(
                 )
                 SettingTile(
                     title = "清空全部数据",
-                    subtitle = "删除全部课程、事项并取消提醒，学期设置保留",
+                    subtitle = "删除全部课程、事项与成绩并取消提醒，学期设置保留",
                     onClick = { showClearConfirm = true },
                     danger = true
                 )
@@ -676,14 +678,14 @@ fun SettingsScreen(
     if (showClearConfirm) {
         ConfirmDialog(
             title = "清空全部数据",
-            message = "将删除全部课程、作业与考试，并取消已排的课前提醒。学期设置会保留，此操作不可恢复。",
+            message = "将删除全部课程、事项与成绩，并取消已排的课前提醒。学期设置会保留，此操作不可恢复。",
             confirmText = "清空",
             danger = true,
             onDismiss = { showClearConfirm = false },
             onConfirm = {
                 scope.launch {
                     vm.clearAllData()
-                    Toast.makeText(context, "已清空课程与事项，并取消提醒", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "已清空课程、事项与成绩，并取消提醒", Toast.LENGTH_SHORT).show()
                 }
             }
         )

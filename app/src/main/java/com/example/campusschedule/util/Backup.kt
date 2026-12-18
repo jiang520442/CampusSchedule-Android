@@ -1,9 +1,11 @@
 package com.example.campusschedule.util
 
 import com.example.campusschedule.domain.AppConstants
+import com.example.campusschedule.domain.GradeRules
 import com.example.campusschedule.domain.ScheduleRules
 import com.example.campusschedule.model.CampusTaskItem
 import com.example.campusschedule.model.Course
+import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.model.TaskKind
 import com.example.campusschedule.model.WeekType
@@ -171,4 +173,110 @@ fun parseBackupJson(text: String, fallbackColor: String): BackupPayload? {
         courses = courses,
         tasks = tasks
     )
+}
+
+/* ------------------------------- 成绩备份 ------------------------------- */
+
+const val GRADE_BACKUP_TYPE = "grade_backup"
+
+data class GradeBackupPayload(
+    val schemaVersion: Int,
+    val exportedAt: Long,
+    val semesterName: String,
+    val grades: List<GradeRecord>
+)
+
+fun buildGradeBackupJson(grades: List<GradeRecord>, semesterName: String): String {
+    val root = JSONObject()
+    root.put("schemaVersion", BACKUP_SCHEMA_VERSION)
+    root.put("type", GRADE_BACKUP_TYPE)
+    root.put("exportedAt", System.currentTimeMillis())
+    root.put("semesterName", semesterName)
+    val array = JSONArray()
+    for (g in grades) {
+        array.put(JSONObject().apply {
+            put("gradeId", g.gradeId)
+            put("courseName", g.courseName)
+            put("courseCode", g.courseCode)
+            put("scoreText", g.scoreText)
+            put("numericScore", g.numericScore)
+            put("credit", g.credit)
+            put("gradePoint", g.gradePoint)
+            put("courseNature", g.courseNature)
+            put("teachingClass", g.teachingClass)
+            put("termLabel", g.termLabel)
+            put("importedAt", g.importedAt)
+        })
+    }
+    root.put("grades", array)
+    return root.toString(2)
+}
+
+private fun optNullableDouble(raw: JSONObject, key: String): Double? {
+    if (!raw.has(key) || raw.isNull(key)) return null
+    val text = raw.optString(key, "").trim()
+    if (text.isEmpty() || text.equals("null", ignoreCase = true)) return null
+    return text.toDoubleOrNull()
+}
+
+private fun normalizeGrade(raw: JSONObject, index: Int): GradeRecord? {
+    val name = raw.optString("courseName", "").trim()
+    if (name.isEmpty()) return null
+    val scoreText = raw.optString("scoreText", "").trim()
+    val numeric = optNullableDouble(raw, "numericScore") ?: GradeRules.parseNumericScore(scoreText)
+    val rawId = raw.optString("gradeId", "").trim()
+    val id = rawId.ifEmpty { "grade_imp_${System.currentTimeMillis()}_${index}_${(100..999).random()}" }
+    return GradeRecord(
+        gradeId = id,
+        courseName = name,
+        courseCode = raw.optString("courseCode", "").trim(),
+        scoreText = scoreText.ifEmpty { numeric?.let { GradeRules.formatNumber(it) } ?: "" },
+        numericScore = numeric,
+        credit = optNullableDouble(raw, "credit"),
+        gradePoint = optNullableDouble(raw, "gradePoint"),
+        courseNature = raw.optString("courseNature", "").trim(),
+        teachingClass = raw.optString("teachingClass", "").trim(),
+        termLabel = raw.optString("termLabel", "").trim(),
+        importedAt = raw.optLong("importedAt", System.currentTimeMillis())
+    )
+}
+
+/** 解析成绩备份；结构不对返回 null，空成绩列表合法 */
+fun parseGradeBackupJson(text: String): GradeBackupPayload? {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return null
+    val root = try {
+        JSONObject(trimmed)
+    } catch (e: Exception) {
+        return null
+    }
+    val array = root.optJSONArray("grades") ?: return null
+    val grades = mutableListOf<GradeRecord>()
+    for (i in 0 until array.length()) {
+        val item = array.optJSONObject(i) ?: continue
+        normalizeGrade(item, i)?.let { grades.add(it) }
+    }
+    return GradeBackupPayload(
+        schemaVersion = root.optInt("schemaVersion", BACKUP_SCHEMA_VERSION),
+        exportedAt = root.optLong("exportedAt", System.currentTimeMillis()),
+        semesterName = root.optString("semesterName", "成绩"),
+        grades = grades
+    )
+}
+
+/** 识别 JSON 属于课表备份还是成绩备份：优先按顶层字段判断，避免两类文件混导 */
+fun detectBackupKind(text: String): String? {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return null
+    val root = try {
+        JSONObject(trimmed)
+    } catch (e: Exception) {
+        return null
+    }
+    val type = root.optString("type", "")
+    return when {
+        type == GRADE_BACKUP_TYPE || root.has("grades") -> "grade"
+        root.has("courses") -> "schedule"
+        else -> null
+    }
 }

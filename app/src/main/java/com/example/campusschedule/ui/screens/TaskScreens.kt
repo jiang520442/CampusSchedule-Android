@@ -89,6 +89,7 @@ import java.time.ZoneOffset
 fun TaskCenterScreen(
     vm: AppViewModel,
     onOpenSchedule: () -> Unit,
+    onOpenGrades: () -> Unit,
     onOpenSettings: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit
@@ -124,7 +125,8 @@ fun TaskCenterScreen(
                 onSelect = { index ->
                     when (index) {
                         0 -> onOpenSchedule()
-                        2 -> onOpenSettings()
+                        2 -> onOpenGrades()
+                        3 -> onOpenSettings()
                     }
                 }
             )

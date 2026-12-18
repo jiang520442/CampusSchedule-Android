@@ -9,10 +9,13 @@ import com.example.campusschedule.domain.AppConstants
 import com.example.campusschedule.domain.ScheduleRules
 import com.example.campusschedule.model.CampusTaskItem
 import com.example.campusschedule.model.Course
+import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.reminder.ReminderScheduler
 import com.example.campusschedule.util.BackupPayload
+import com.example.campusschedule.util.GradeBackupPayload
 import com.example.campusschedule.util.buildBackupJson
+import com.example.campusschedule.util.buildGradeBackupJson
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -31,6 +34,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val tasks: StateFlow<List<CampusTaskItem>> = app.taskRepo.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val grades: StateFlow<List<GradeRecord>> = app.gradeRepo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val config: StateFlow<SemesterConfig> = app.settingsStore.config
@@ -147,6 +153,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return buildBackupJson(coursesNow, tasksNow, conf)
     }
 
+    suspend fun exportGradeBackupJson(): String {
+        val gradesNow = app.gradeRepo.listAll()
+        val conf = app.settingsStore.config.first()
+        return buildGradeBackupJson(gradesNow, conf.semesterName)
+    }
+
+    /** 导入成绩备份：只整表替换成绩，不影响课程、事项与学期设置 */
+    suspend fun importGradeBackup(payload: GradeBackupPayload) {
+        app.gradeRepo.replaceAll(payload.grades)
+    }
+
     /** 导入备份：课程 + 学期配置 +（备份含事项时）事项，单事务整表替换 */
     suspend fun importBackup(payload: BackupPayload) {
         app.database.withTransaction {
@@ -170,29 +187,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.reminderScheduler.reschedule()
     }
 
-    /** 教务导入：整表替换课程；作业/考试保留并按课程名重新关联课程 ID */
-    suspend fun importZfCourses(coursesToImport: List<Course>) {
+    /**
+     * 教务导入：同时导入课表与（可选的）成绩，单事务完成。
+     * coursesToImport 为 null 表示本次未解析到课表（不改课程）；
+     * gradesToImport 为 null 表示本次未解析到成绩或无成绩（不改成绩列表）。
+     * 作业/考试保留并按课程名重新关联课程 ID。
+     */
+    suspend fun importZfData(coursesToImport: List<Course>?, gradesToImport: List<GradeRecord>?) {
         app.database.withTransaction {
-            val courseDao = app.database.courseDao()
-            courseDao.deleteAll()
-            courseDao.insertAll(coursesToImport)
-        }
-        val existingTasks = app.taskRepo.listAll()
-        for (task in existingTasks) {
-            if (task.relatedCourseName.isBlank()) continue
-            val match = coursesToImport.firstOrNull { it.courseName == task.relatedCourseName }
-            val newId = match?.courseId ?: ""
-            if (newId != task.relatedCourseId) {
-                app.taskRepo.save(task.copy(relatedCourseId = newId))
+            if (coursesToImport != null) {
+                val courseDao = app.database.courseDao()
+                courseDao.deleteAll()
+                courseDao.insertAll(coursesToImport)
+            }
+            if (gradesToImport != null) {
+                val gradeDao = app.database.gradeDao()
+                gradeDao.deleteAll()
+                gradeDao.insertAll(gradesToImport)
             }
         }
-        app.reminderScheduler.reschedule()
+        if (coursesToImport != null) {
+            val existingTasks = app.taskRepo.listAll()
+            for (task in existingTasks) {
+                if (task.relatedCourseName.isBlank()) continue
+                val match = coursesToImport.firstOrNull { it.courseName == task.relatedCourseName }
+                val newId = match?.courseId ?: ""
+                if (newId != task.relatedCourseId) {
+                    app.taskRepo.save(task.copy(relatedCourseId = newId))
+                }
+            }
+            app.reminderScheduler.reschedule()
+        }
     }
 
     suspend fun clearAllData() {
         app.database.withTransaction {
             app.database.courseDao().deleteAll()
             app.database.taskDao().deleteAll()
+            app.database.gradeDao().deleteAll()
         }
         app.reminderScheduler.cancel()
         app.reminderScheduler.reschedule()

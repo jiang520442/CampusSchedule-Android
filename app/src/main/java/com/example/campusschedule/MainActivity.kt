@@ -15,6 +15,7 @@ import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.screens.AboutScreen
 import com.example.campusschedule.ui.screens.CourseDetailScreen
 import com.example.campusschedule.ui.screens.CourseEditScreen
+import com.example.campusschedule.ui.screens.GradesScreen
 import com.example.campusschedule.ui.screens.ScheduleScreen
 import com.example.campusschedule.ui.screens.SettingsScreen
 import com.example.campusschedule.ui.screens.TaskCenterScreen
@@ -66,6 +67,7 @@ fun AppRoot() {
                 onAddCourse = { navController.navigate("course_edit/new") },
                 onCourseClick = { courseId -> navController.navigate("course_detail/$courseId") },
                 onOpenTasks = { switchTopLevel("tasks") },
+                onOpenGrades = { switchTopLevel("grades") },
                 onOpenSettings = { switchTopLevel("settings") }
             )
         }
@@ -96,9 +98,19 @@ fun AppRoot() {
             TaskCenterScreen(
                 vm = vm,
                 onOpenSchedule = { switchTopLevel("schedule") },
+                onOpenGrades = { switchTopLevel("grades") },
                 onOpenSettings = { switchTopLevel("settings") },
                 onAdd = { navController.navigate("task_edit/new") },
                 onEdit = { taskId -> navController.navigate("task_edit/$taskId") }
+            )
+        }
+        composable("grades") {
+            GradesScreen(
+                vm = vm,
+                onOpenSchedule = { switchTopLevel("schedule") },
+                onOpenTasks = { switchTopLevel("tasks") },
+                onOpenSettings = { switchTopLevel("settings") },
+                onOpenImport = { navController.navigate("transfer") }
             )
         }
         composable(
@@ -117,6 +129,7 @@ fun AppRoot() {
                 vm = vm,
                 onOpenSchedule = { switchTopLevel("schedule") },
                 onOpenTasks = { switchTopLevel("tasks") },
+                onOpenGrades = { switchTopLevel("grades") },
                 onOpenTransfer = { navController.navigate("transfer") },
                 onOpenAbout = { navController.navigate("about") }
             )

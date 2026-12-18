@@ -16,6 +16,14 @@ object TaskKind {
     const val EXAM = 1
 }
 
+/** 成绩等级分类：不及格 < 60；良好 [60,80)；优秀 [80,100] */
+object GradeLevel {
+    const val EXCELLENT = "excellent"
+    const val GOOD = "good"
+    const val FAIL = "fail"
+    const val UNKNOWN = "unknown"
+}
+
 /** 课程实体，对应表 course。字段名与鸿蒙版备份 JSON 完全一致 */
 @Entity(tableName = "course")
 data class Course(
@@ -48,6 +56,27 @@ data class CampusTaskItem(
     val dueAtMs: Long = 0L,
     val isDone: Boolean = false,
     val remarkText: String = ""
+)
+
+/** 成绩实体，对应表 grade（正方成绩接口字段映射） */
+@Entity(tableName = "grade")
+data class GradeRecord(
+    @PrimaryKey val gradeId: String = "",
+    val courseName: String = "",
+    val courseCode: String = "",
+    /** 教务原始成绩文本，如 "92"、"优秀" */
+    val scoreText: String = "",
+    /** 百分制数值；等级制课程为 null */
+    val numericScore: Double? = null,
+    val credit: Double? = null,
+    val gradePoint: Double? = null,
+    /** 课程性质，如 必修 / 选修 */
+    val courseNature: String = "",
+    /** 教学班名称 */
+    val teachingClass: String = "",
+    /** 学年学期展示文本，如 "2026-2027 第一学期" */
+    val termLabel: String = "",
+    val importedAt: Long = 0L
 )
 
 /** 学期与偏好配置（存 DataStore） */

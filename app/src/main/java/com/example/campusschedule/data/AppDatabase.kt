@@ -8,8 +8,11 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.campusschedule.model.CampusTaskItem
 import com.example.campusschedule.model.Course
+import com.example.campusschedule.model.GradeRecord
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -60,16 +63,63 @@ interface TaskDao {
     suspend fun deleteAll()
 }
 
+@Dao
+interface GradeDao {
+    @Query("SELECT * FROM grade ORDER BY gradeId ASC")
+    fun observeAll(): Flow<List<GradeRecord>>
+
+    @Query("SELECT * FROM grade ORDER BY gradeId ASC")
+    suspend fun listAll(): List<GradeRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(grades: List<GradeRecord>)
+
+    @Query("DELETE FROM grade")
+    suspend fun deleteAll()
+}
+
 @Database(
-    entities = [Course::class, CampusTaskItem::class],
-    version = 1,
+    entities = [Course::class, CampusTaskItem::class, GradeRecord::class],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun courseDao(): CourseDao
     abstract fun taskDao(): TaskDao
+    abstract fun gradeDao(): GradeDao
 
     companion object {
+        private const val CREATE_GRADE_TABLE = """
+            CREATE TABLE IF NOT EXISTS `grade` (
+                `gradeId` TEXT NOT NULL,
+                `courseName` TEXT NOT NULL,
+                `courseCode` TEXT NOT NULL,
+                `scoreText` TEXT NOT NULL,
+                `numericScore` REAL,
+                `credit` REAL,
+                `gradePoint` REAL,
+                `courseNature` TEXT NOT NULL,
+                `teachingClass` TEXT NOT NULL,
+                `termLabel` TEXT NOT NULL,
+                `importedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`gradeId`)
+            )
+        """
+
+        /** v1（仅课程/事项）→ v2：新增成绩表；v2 旧成绩版结构可能不同，v3 统一重建 */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_GRADE_TABLE)
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `grade`")
+                db.execSQL(CREATE_GRADE_TABLE)
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -79,7 +129,8 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "campus_schedule.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .build().also { INSTANCE = it }
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -482,13 +483,14 @@ fun EmptyStateCard(
     }
 }
 
-/** 底部悬浮胶囊导航栏（课表 / 事项 / 设置）；badgeCount 为事项待完成数，显示在「事项」旁 */
+/** 底部悬浮胶囊导航栏（课表 / 事项 / 成绩 / 设置）；badgeCount 为事项待完成数，显示在「事项」旁 */
 @Composable
 fun OriginDock(selected: Int, onSelect: (Int) -> Unit, badgeCount: Int = 0) {
     val items = listOf(
         Triple<ImageVector, String, Int>(Icons.Default.Home, "课表", 0),
         Triple<ImageVector, String, Int>(Icons.AutoMirrored.Filled.List, "事项", 1),
-        Triple<ImageVector, String, Int>(Icons.Default.Settings, "设置", 2)
+        Triple<ImageVector, String, Int>(Icons.Default.Star, "成绩", 2),
+        Triple<ImageVector, String, Int>(Icons.Default.Settings, "设置", 3)
     )
     Surface(
         modifier = Modifier
