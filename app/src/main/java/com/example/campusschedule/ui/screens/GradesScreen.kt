@@ -43,7 +43,6 @@ import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.EmptyStateCard
-import com.example.campusschedule.ui.components.OriginChip
 import com.example.campusschedule.ui.components.OriginDock
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.SegmentedControl
@@ -450,6 +449,35 @@ private fun EmptyTermCard(
     }
 }
 
+/** 紧凑学期胶囊（用于学年展开后的学期切换，比通用 OriginChip 更矮） */
+@Composable
+private fun TermPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) Origin.Blue else Origin.Track,
+        modifier = Modifier.height(28.dp)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) Color.White else Origin.Sub,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 @Composable
 fun GradesScreen(
     vm: AppViewModel,
@@ -516,17 +544,17 @@ fun GradesScreen(
                 .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 学年 / 学期选择：学年标题是按键，可收起和展开对应学期的胶囊
+            // 学年 / 学期选择：学年按键保持单行紧凑（高度约为原来一半），可收起和展开对应学期胶囊
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Origin.Card,
                 shadowElevation = 1.dp,
                 border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.7f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     for (section in yearSections) {
                         val isExpanded = expandedYear == section.yearLabel
@@ -535,7 +563,7 @@ fun GradesScreen(
                             onClick = {
                                 expandedYear = if (isExpanded) "" else section.yearLabel
                             },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(11.dp),
                             color = if (containsActive) Origin.BlueSoft else Origin.Field,
                             border = BorderStroke(
                                 1.dp,
@@ -544,29 +572,40 @@ fun GradesScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 11.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
                                         text = section.yearLabel,
                                         fontSize = 14.sp,
+                                        lineHeight = 18.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (containsActive) Origin.Blue else Origin.Ink
+                                        color = if (containsActive) Origin.Blue else Origin.Ink,
+                                        maxLines = 1
                                     )
                                     if (containsActive && activeTab != null) {
                                         val countText = if (termGrades.isEmpty()) "暂无成绩" else "${termGrades.size} 门"
                                         Text(
-                                            text = "${activeTab.shortLabel} · $countText",
+                                            text = "· ${activeTab.shortLabel} · $countText",
                                             fontSize = 11.sp,
-                                            color = Origin.Sub,
-                                            modifier = Modifier.padding(top = 2.dp)
+                                            color = Origin.Blue.copy(alpha = 0.72f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(start = 6.dp)
                                         )
                                     }
                                 }
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isExpanded) "收起 ▴" else "展开 ▾",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = if (containsActive) Origin.Blue else Origin.Sub
                                 )
@@ -577,11 +616,11 @@ fun GradesScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState())
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .padding(start = 4.dp, end = 4.dp, top = 1.dp, bottom = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 for (term in section.terms) {
-                                    OriginChip(
+                                    TermPill(
                                         text = if (term.grades.isEmpty()) "${term.shortLabel} · 暂无"
                                         else "${term.shortLabel} · ${term.grades.size}",
                                         selected = term.key == activeTab?.key,
