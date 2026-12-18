@@ -221,7 +221,7 @@ fun TransferScreen(
                 TransferActionTile(
                     symbol = "教",
                     title = "从教务系统导入",
-                    subtitle = "登录正方教务同时抓取课表与本学期成绩",
+                    subtitle = "抓取课表与各学期成绩\n（含补考、重修）",
                     onClick = onOpenZfImport
                 )
                 TransferActionTile(
