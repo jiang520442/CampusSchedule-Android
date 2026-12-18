@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.withLock
 const val REMINDER_CHANNEL_ID = "class_reminder"
 internal const val ACTION_REMIND = "com.example.campusschedule.action.CLASS_REMIND"
 internal const val ACTION_DISMISS_REMIND = "com.example.campusschedule.action.DISMISS_CLASS_REMIND"
+internal const val ACTION_NOTIFICATION_DISMISSED = "com.example.campusschedule.action.NOTIFICATION_DISMISSED"
 internal const val EXTRA_NOTIFY_ID = "extra_notify_id"
 internal const val EXTRA_CLASS_START_MS = "extra_class_start_ms"
 private const val REQUEST_CODE_REMIND = 1001
@@ -94,6 +95,30 @@ class ReminderScheduler(context: Context) {
                 .apply()
             NotificationManagerCompat.from(appContext).cancel(notifyId)
             Log.i(TAG, "已手动关闭常驻提醒 id=$notifyId")
+        }
+    }
+
+    /**
+     * 常驻通知被用户滑动/一键清除（deleteIntent）且未点「知道了」时，立即补发。
+     * 部分 ROM（实测 vivo OriginOS）允许滑动清除 ongoing 通知，靠这里把「常驻」兜住；
+     * 应用自己取消（重排清理/关闭提醒）或到期自动取消时不会误补发。
+     */
+    suspend fun onNotificationDismissed(notifyId: Int, classStartMs: Long) {
+        mutex.withLock {
+            val key = "$notifyId:$classStartMs"
+            val shown = statePrefs.getStringSet(KEY_SHOWN, emptySet()).orEmpty()
+            val dismissed = statePrefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty()
+            if (key !in shown || key in dismissed) return
+            val app = appContext as CampusApp
+            val conf = app.settingsStore.config.first()
+            if (!conf.remindEnabled) return
+            val nowMs = System.currentTimeMillis()
+            if (nowMs >= classStartMs) return
+            val courses = app.courseRepo.listAll()
+            val session = findActiveSessions(courses, conf, nowMs)
+                .firstOrNull { it.stateKey == key } ?: return
+            postOngoingNotification(session, nowMs)
+            Log.i(TAG, "常驻通知被滑动清除，已自动补发：${session.course.courseName}")
         }
     }
 
@@ -274,6 +299,15 @@ class ReminderScheduler(context: Context) {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val deleteIntent = PendingIntent.getBroadcast(
+            appContext, session.notifyId,
+            Intent(appContext, ReminderReceiver::class.java).apply {
+                action = ACTION_NOTIFICATION_DISMISSED
+                putExtra(EXTRA_NOTIFY_ID, session.notifyId)
+                putExtra(EXTRA_CLASS_START_MS, session.classStartMs)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(appContext, REMINDER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle("上课提醒")
@@ -289,6 +323,7 @@ class ReminderScheduler(context: Context) {
             .setOnlyAlertOnce(true)
             .setTimeoutAfter(remainMs)
             .setContentIntent(contentIntent)
+            .setDeleteIntent(deleteIntent)
             .addAction(0, "知道了", dismissIntent)
             .build()
         try {
@@ -311,6 +346,11 @@ class ReminderReceiver : BroadcastReceiver() {
                         val notifyId = intent.getIntExtra(EXTRA_NOTIFY_ID, 0)
                         val classStartMs = intent.getLongExtra(EXTRA_CLASS_START_MS, 0L)
                         app.reminderScheduler.dismiss(notifyId, classStartMs)
+                    }
+                    ACTION_NOTIFICATION_DISMISSED -> {
+                        val notifyId = intent.getIntExtra(EXTRA_NOTIFY_ID, 0)
+                        val classStartMs = intent.getLongExtra(EXTRA_CLASS_START_MS, 0L)
+                        app.reminderScheduler.onNotificationDismissed(notifyId, classStartMs)
                     }
                     else -> app.reminderScheduler.reschedule()
                 }
