@@ -496,8 +496,17 @@ private fun YearAccordionPanel(
     onToggle: () -> Unit,
     onSelectTerm: (TermTab) -> Unit
 ) {
+    val expandedShape = RoundedCornerShape(16.dp)
+    val collapsedShape = RoundedCornerShape(12.dp)
+    val cardShape = if (expanded) expandedShape else collapsedShape
+    // 标题行背景与外层卡片同宽同圆角，蓝色高亮带可完整铺满卡片顶部，不留白边
+    val headerShape = if (expanded) {
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    } else {
+        collapsedShape
+    }
     Surface(
-        shape = RoundedCornerShape(if (expanded) 16.dp else 12.dp),
+        shape = cardShape,
         color = Origin.Card,
         shadowElevation = if (expanded) 2.dp else 0.dp,
         border = BorderStroke(
@@ -516,11 +525,7 @@ private fun YearAccordionPanel(
         Column {
             Surface(
                 onClick = onToggle,
-                shape = if (expanded) {
-                    RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                } else {
-                    RoundedCornerShape(11.dp)
-                },
+                shape = headerShape,
                 color = if (containsActive) Origin.BlueSoft else Origin.Card,
                 modifier = Modifier.fillMaxWidth()
             ) {
