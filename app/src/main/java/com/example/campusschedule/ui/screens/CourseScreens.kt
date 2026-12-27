@@ -139,7 +139,7 @@ fun CourseDetailScreen(
                         .clip(RoundedCornerShape(28.dp))
                         .background(
                             Brush.verticalGradient(
-                                listOf(accent.copy(alpha = 0.24f), Color.White, Color.White)
+                                listOf(accent.copy(alpha = 0.24f), Origin.Card, Origin.Card)
                             )
                         )
                         .padding(20.dp)

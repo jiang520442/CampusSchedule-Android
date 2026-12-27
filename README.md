@@ -3,7 +3,7 @@
 鸿蒙版 `CampusSchedule`（ArkTS + ArkUI）到 Android（Kotlin + Jetpack Compose）的迁移工程，保留应用内基本功能，可独立编译为 APK 真机运行。
 
 - 迁移设计：[docs/迁移设计方案.md](docs/迁移设计方案.md)
-- 界面设计：[docs/界面设计说明.md](docs/界面设计说明.md)（白底蓝调 OriginOS 风格，含设计令牌与截图）
+- 界面设计：[docs/界面设计说明.md](docs/界面设计说明.md)（白底蓝调 OriginOS 风格 + 可切换的新版毛玻璃皮肤，含设计令牌与截图）
 - 真机测试：[docs/真机测试指南.md](docs/真机测试指南.md)
 - 提醒实测：[docs/提醒实测记录-2026-12-15.md](docs/提醒实测记录-2026-12-15.md)（模拟器熄屏准点触发 / 自动排下一条 / 点击通知回应用）
 - 常驻通知优化：[docs/常驻通知优化说明.md](docs/常驻通知优化说明.md)（课前常驻至上课、上课后自动消失、点「知道了」提前关闭、强停后重开自动补发）
@@ -34,6 +34,14 @@
 | 事项 | 导入与导出 | 新增课程 |
 |---|---|---|
 | ![事项](docs/screenshots/tasks.png) | ![导入与导出](docs/screenshots/transfer.png) | ![新增课程](docs/screenshots/course_edit.png) |
+
+## 近期更新（2026-12-27）
+
+- **新版毛玻璃 UI 皮肤（可一键切换）**：课表页右上角新增「原版 / 新版」扁圆切换按钮，点击切换为白色为主、淡蓝为辅的清新毛玻璃全局界面（柔光淡蓝渐变打底、半透明白玻璃卡片 + 1px 白色高光描边 + 淡蓝投影、135° 淡蓝渐变主按钮与 FAB、毛玻璃底部 Dock），再点切回原版。只改视觉样式，全部功能、交互逻辑、数据状态、备份格式与接口行为保持不变，皮肤选择仅存进程内不落盘。详见 [docs/界面设计说明.md](docs/界面设计说明.md) 第十节，截图：`docs/screenshots/glass_schedule.png`、`glass_grades.png`、`glass_settings.png`。
+
+| 新版·课表 | 新版·成绩 | 新版·设置 |
+|---|---|---|
+| ![新版课表](docs/screenshots/glass_schedule.png) | ![新版成绩](docs/screenshots/glass_grades.png) | ![新版设置](docs/screenshots/glass_settings.png) |
 
 ## 近期更新（2026-12-19）
 

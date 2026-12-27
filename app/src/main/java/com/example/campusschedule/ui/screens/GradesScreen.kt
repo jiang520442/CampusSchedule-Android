@@ -3,6 +3,7 @@ package com.example.campusschedule.ui.screens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +50,9 @@ import com.example.campusschedule.ui.components.OriginDock
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.SegmentedControl
 import com.example.campusschedule.ui.components.SoftTag
+import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
+import com.example.campusschedule.ui.theme.SkinState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -183,11 +186,14 @@ private fun GradeSummaryCard(
     val fail = grades.count { GradeRules.levelOf(it) == GradeLevel.FAIL }
     val unknown = grades.count { GradeRules.levelOf(it) == GradeLevel.UNKNOWN }
 
+    val glass = SkinState.isGlass
+    val summaryShape = RoundedCornerShape(28.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(summaryShape)
             .background(Brush.linearGradient(listOf(Origin.Blue, Color(0xFF72A3FF))))
+            .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.42f), summaryShape) else Modifier)
             .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
         Column {
@@ -299,8 +305,11 @@ private fun GradeCard(record: GradeRecord) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Origin.Card,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.7f)),
+        shadowElevation = if (SkinState.isGlass) 0.dp else 1.dp,
+        border = BorderStroke(
+            1.dp,
+            if (SkinState.isGlass) GlassTokens.Highlight else Origin.Line.copy(alpha = 0.7f)
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -389,11 +398,14 @@ private fun EmptyTermCard(
     allEmpty: Boolean,
     onAction: () -> Unit
 ) {
+    val glass = SkinState.isGlass
+    val emptyShape = RoundedCornerShape(28.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(emptyShape)
             .background(Brush.linearGradient(listOf(Origin.Blue, Color(0xFF72A3FF))))
+            .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.42f), emptyShape) else Modifier)
             .padding(horizontal = 20.dp, vertical = 20.dp)
     ) {
         Column {

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,8 +54,11 @@ import com.example.campusschedule.ui.components.EmptyStateCard
 import com.example.campusschedule.ui.components.OriginDock
 import com.example.campusschedule.ui.components.OriginFab
 import com.example.campusschedule.ui.components.OriginHeader
+import com.example.campusschedule.ui.components.UiSkinToggle
 import com.example.campusschedule.ui.components.parseCourseColor
+import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
+import com.example.campusschedule.ui.theme.SkinState
 import java.time.LocalDate
 
 /** 节次高度：360dp 宽的 vivo 真机上 8 节可一屏完整露出（字号不变，仅压缩行高） */
@@ -134,6 +138,7 @@ fun ScheduleScreen(
     val isCurrentWeekShown = displayedWeek == currentWeek
     val pendingCount = tasks.count { !it.isDone }
     val beforeStart = ScheduleRules.isBeforeSemesterStart(config, nowMs)
+    val glass = SkinState.isGlass
     val subtitle = if (beforeStart) {
         "${config.semesterName} · 距开学还有 ${-ScheduleRules.dayGap(nowMs, config.startDateMs)} 天（按第 1 周预览）"
     } else {
@@ -146,7 +151,8 @@ fun ScheduleScreen(
             OriginHeader(
                 title = "课程表",
                 subtitle = subtitle,
-                compact = true
+                compact = true,
+                actions = { UiSkinToggle() }
             )
         },
         bottomBar = {
@@ -171,12 +177,21 @@ fun ScheduleScreen(
         ) {
             // 压缩后的周次蓝色条：单行大号周次 + 日期区间 + 切周按钮 + 进度细线
             val rangeText = "${formatMd(weekStartDate)} ~ ${formatMd(weekStartDate.plusDays((daysShown - 1).toLong()))}"
+            val weekBarShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
                     .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .then(
+                        if (glass) {
+                            Modifier.shadow(12.dp, weekBarShape, ambientColor = GlassTokens.ShadowSoft, spotColor = GlassTokens.ShadowSoft)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clip(weekBarShape)
                     .background(Brush.linearGradient(listOf(Origin.Blue, Color(0xFF72A3FF))))
+                    .then(if (glass) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), weekBarShape) else Modifier)
                     .padding(start = 16.dp, end = 8.dp, top = 9.dp, bottom = 8.dp)
             ) {
                 Column {
@@ -262,15 +277,26 @@ fun ScheduleScreen(
                 }
             } else {
                 // 课表主体卡片：向外铺满，字号与节次高度保持原尺寸（不缩放）
+                val gridShape = RoundedCornerShape(24.dp)
                 Surface(
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                        .fillMaxWidth()
+                        .then(
+                            if (glass) {
+                                Modifier.shadow(18.dp, gridShape, ambientColor = GlassTokens.ShadowSoft, spotColor = GlassTokens.ShadowSoft)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    shape = gridShape,
                     color = Origin.Card,
-                    shadowElevation = 1.dp,
-                    border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.55f))
+                    shadowElevation = if (glass) 0.dp else 1.dp,
+                    border = BorderStroke(
+                        1.dp,
+                        if (glass) GlassTokens.Highlight else Origin.Line.copy(alpha = 0.55f)
+                    )
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         // 星期表头

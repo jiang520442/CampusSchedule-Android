@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -72,7 +73,9 @@ import com.example.campusschedule.ui.components.OriginPrimaryButton
 import com.example.campusschedule.ui.components.OriginTextField
 import com.example.campusschedule.ui.components.SectionCard
 import com.example.campusschedule.ui.components.StepperRow
+import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
+import com.example.campusschedule.ui.theme.SkinState
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -255,6 +258,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 当前教学周主卡片（白底蓝调）
+            val glass = SkinState.isGlass
             val nowMs = System.currentTimeMillis()
             val beforeStart = ScheduleRules.isBeforeSemesterStart(current, nowMs)
             val weekNow = ScheduleRules.resolveTeachingWeek(current, nowMs)
@@ -263,8 +267,18 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFE9F0FF), Color.White)))
-                    .border(1.dp, Origin.BlueSoft2, RoundedCornerShape(28.dp))
+                    .then(
+                        if (glass) {
+                            Modifier.shadow(16.dp, RoundedCornerShape(28.dp), ambientColor = GlassTokens.ShadowSoft, spotColor = GlassTokens.ShadowSoft)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .background(
+                        if (glass) Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x80EAF4FF)))
+                        else Brush.linearGradient(listOf(Color(0xFFE9F0FF), Color.White))
+                    )
+                    .border(1.dp, if (glass) GlassTokens.Highlight else Origin.BlueSoft2, RoundedCornerShape(28.dp))
                     .padding(18.dp)
             ) {
                 Column {
