@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,10 +52,14 @@ import com.example.campusschedule.domain.periodStartTimeLabel
 import com.example.campusschedule.model.Course
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.EmptyStateCard
-import com.example.campusschedule.ui.components.OriginDock
+import com.example.campusschedule.ui.components.DockSpacer
+import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginFab
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.UiSkinToggle
+import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberInteraction
+import com.example.campusschedule.ui.components.skinRipple
 import com.example.campusschedule.ui.components.parseCourseColor
 import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
@@ -115,13 +120,9 @@ private fun formatMd(date: LocalDate): String = "${padTwo(date.monthValue)}-${pa
 fun ScheduleScreen(
     vm: AppViewModel,
     onAddCourse: () -> Unit,
-    onCourseClick: (String) -> Unit,
-    onOpenTasks: () -> Unit,
-    onOpenGrades: () -> Unit,
-    onOpenSettings: () -> Unit
+    onCourseClick: (String) -> Unit
 ) {
     val courses by vm.courses.collectAsState()
-    val tasks by vm.tasks.collectAsState()
     val config by vm.config.collectAsState()
 
     // -1 表示跟随当前教学周；手动切周后记录具体周次
@@ -136,7 +137,6 @@ fun ScheduleScreen(
     // 窄屏（如 360dp 宽的 vivo 真机）显示 7 天时每列仅约 42dp：课程块用紧凑排版（隐藏地点、缩小字号与内边距）
     val compactDays = daysShown == 7 && LocalConfiguration.current.screenWidthDp < 400
     val isCurrentWeekShown = displayedWeek == currentWeek
-    val pendingCount = tasks.count { !it.isDone }
     val beforeStart = ScheduleRules.isBeforeSemesterStart(config, nowMs)
     val glass = SkinState.isGlass
     val subtitle = if (beforeStart) {
@@ -155,19 +155,7 @@ fun ScheduleScreen(
                 actions = { UiSkinToggle() }
             )
         },
-        bottomBar = {
-            OriginDock(
-                selected = 0,
-                badgeCount = pendingCount,
-                onSelect = { index ->
-                    when (index) {
-                        1 -> onOpenTasks()
-                        2 -> onOpenGrades()
-                        3 -> onOpenSettings()
-                    }
-                }
-            )
-        },
+        bottomBar = { DockSpacer() },
         floatingActionButton = { OriginFab(onAddCourse) }
     ) { innerPadding ->
         Column(
@@ -215,10 +203,13 @@ fun ScheduleScreen(
                             )
                         }
                         if (displayedWeek != currentWeek) {
+                            val thisWeekInteraction = rememberInteraction()
                             Surface(
                                 onClick = { week = -1 },
+                                interactionSource = thisWeekInteraction,
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.22f)
+                                color = Color.White.copy(alpha = 0.22f),
+                                modifier = Modifier.pressScale(thisWeekInteraction, PressSpec.CHIP)
                             ) {
                                 Text(
                                     "本周",
@@ -392,12 +383,14 @@ fun ScheduleScreen(
 
 @Composable
 private fun WeekNavButton(symbol: String, enabled: Boolean, onClick: () -> Unit) {
+    val interaction = rememberInteraction()
     Surface(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         shape = CircleShape,
         color = Color.White.copy(alpha = if (enabled) 0.22f else 0.08f),
-        modifier = Modifier.size(30.dp)
+        modifier = Modifier.size(30.dp).pressScale(interaction, PressSpec.ICON, enabled)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -464,15 +457,27 @@ private fun CourseCell(
     val blockHeight: Dp = SLOT_HEIGHT * slot.span
     val accent = parseCourseColor(course.colorHex, Origin.Blue)
     val shape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
+    val interaction = rememberInteraction()
+    val pressed by interaction.collectIsPressedAsState()
+    val bg by androidx.compose.animation.animateColorAsState(
+        targetValue = accent.copy(alpha = if (pressed) 0.30f else 0.15f),
+        animationSpec = androidx.compose.animation.core.tween(160),
+        label = "courseCellBg"
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(blockHeight)
             .padding(if (compact) 1.dp else 2.dp)
+            .pressScale(interaction, 0.955f)
             .clip(shape)
-            .background(accent.copy(alpha = 0.15f))
-            .border(1.dp, accent.copy(alpha = 0.25f), shape)
-            .clickable { onCourseClick(course.courseId) }
+            .background(bg)
+            .border(1.dp, accent.copy(alpha = if (pressed) 0.55f else 0.25f), shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = skinRipple(accent, radius = 28.dp),
+                onClick = { onCourseClick(course.courseId) }
+            )
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(

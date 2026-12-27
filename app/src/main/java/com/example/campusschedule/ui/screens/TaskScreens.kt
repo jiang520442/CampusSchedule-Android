@@ -69,7 +69,8 @@ import com.example.campusschedule.model.createEmptyTask
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.ConfirmDialog
 import com.example.campusschedule.ui.components.EmptyStateCard
-import com.example.campusschedule.ui.components.OriginDock
+import com.example.campusschedule.ui.components.DockSpacer
+import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginFab
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.OriginPrimaryButton
@@ -78,6 +79,8 @@ import com.example.campusschedule.ui.components.SectionCard
 import com.example.campusschedule.ui.components.SegmentedControl
 import com.example.campusschedule.ui.components.SoftTag
 import com.example.campusschedule.ui.components.StepperRow
+import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberInteraction
 import com.example.campusschedule.ui.theme.Origin
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -88,9 +91,6 @@ import java.time.ZoneOffset
 @Composable
 fun TaskCenterScreen(
     vm: AppViewModel,
-    onOpenSchedule: () -> Unit,
-    onOpenGrades: () -> Unit,
-    onOpenSettings: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit
 ) {
@@ -118,19 +118,7 @@ fun TaskCenterScreen(
                 subtitle = "作业与考试 · $pendingTotal 项待完成"
             )
         },
-        bottomBar = {
-            OriginDock(
-                selected = 1,
-                badgeCount = pendingTotal,
-                onSelect = { index ->
-                    when (index) {
-                        0 -> onOpenSchedule()
-                        2 -> onOpenGrades()
-                        3 -> onOpenSettings()
-                    }
-                }
-            )
-        },
+        bottomBar = { DockSpacer() },
         floatingActionButton = { OriginFab(onAdd) }
     ) { innerPadding ->
         Column(
@@ -221,12 +209,14 @@ fun TaskCenterScreen(
 
 @Composable
 private fun RoundCheckbox(checked: Boolean, onToggle: () -> Unit) {
+    val interaction = rememberInteraction()
     Surface(
         onClick = onToggle,
+        interactionSource = interaction,
         shape = CircleShape,
         color = if (checked) Origin.Blue else Color.White,
         border = BorderStroke(1.5.dp, if (checked) Origin.Blue else Color(0xFFC9D3E3)),
-        modifier = Modifier.size(24.dp)
+        modifier = Modifier.size(24.dp).pressScale(interaction, PressSpec.CHIP)
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (checked) {
@@ -251,13 +241,17 @@ private fun TaskCard(
     val urgent = isUrgent(task, nowMs)
     val done = task.isDone
     val overdue = !done && task.dueAtMs < nowMs
+    val interaction = rememberInteraction()
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, Origin.Line.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction, PressSpec.CARD)
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -406,10 +400,13 @@ fun TaskEditScreen(
                                 color = Color.White
                             )
                             Spacer(modifier = Modifier.weight(1f))
+                            val dateInteraction = rememberInteraction()
                             Surface(
                                 onClick = { showDatePicker = true },
+                                interactionSource = dateInteraction,
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.22f)
+                                color = Color.White.copy(alpha = 0.22f),
+                                modifier = Modifier.pressScale(dateInteraction, PressSpec.CHIP)
                             ) {
                                 Text(
                                     "选择日期",
@@ -420,10 +417,13 @@ fun TaskEditScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
+                            val timeInteraction = rememberInteraction()
                             Surface(
                                 onClick = { showTimePicker = true },
+                                interactionSource = timeInteraction,
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.22f)
+                                color = Color.White.copy(alpha = 0.22f),
+                                modifier = Modifier.pressScale(timeInteraction, PressSpec.CHIP)
                             ) {
                                 Text(
                                     "选择时间",
@@ -489,12 +489,17 @@ fun TaskEditScreen(
                         }
                     )
                     Box {
+                        val courseMenuInteraction = rememberInteraction()
                         Surface(
                             onClick = { courseMenuExpanded = true },
+                            interactionSource = courseMenuInteraction,
                             shape = RoundedCornerShape(16.dp),
                             color = Origin.Field,
                             border = BorderStroke(1.dp, Origin.Line),
-                            modifier = Modifier.fillMaxWidth().height(54.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .pressScale(courseMenuInteraction, PressSpec.CARD)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp),

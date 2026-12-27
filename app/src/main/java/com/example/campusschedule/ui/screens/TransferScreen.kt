@@ -46,8 +46,11 @@ import com.example.campusschedule.domain.GradeRules
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.ConfirmDialog
 import com.example.campusschedule.ui.components.OriginHeader
+import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginPrimaryButton
 import com.example.campusschedule.ui.components.SectionCard
+import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberInteraction
 import com.example.campusschedule.ui.theme.Origin
 import com.example.campusschedule.util.BackupPayload
 import com.example.campusschedule.util.parseBackupJson
@@ -61,12 +64,16 @@ private fun TransferActionTile(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val interaction = rememberInteraction()
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(18.dp),
         color = Origin.Field,
         border = BorderStroke(1.dp, Origin.Line),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction, PressSpec.CARD)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

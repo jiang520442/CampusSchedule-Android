@@ -46,10 +46,14 @@ import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.EmptyStateCard
-import com.example.campusschedule.ui.components.OriginDock
+import com.example.campusschedule.ui.components.DockSpacer
+import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.SegmentedControl
 import com.example.campusschedule.ui.components.SoftTag
+import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberInteraction
+import com.example.campusschedule.ui.components.skinRipple
 import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
 import com.example.campusschedule.ui.theme.SkinState
@@ -445,10 +449,13 @@ private fun EmptyTermCard(
             )
             if (allEmpty || isCurrent) {
                 Spacer(modifier = Modifier.height(14.dp))
+                val actionInteraction = rememberInteraction()
                 Surface(
                     onClick = onAction,
+                    interactionSource = actionInteraction,
                     shape = RoundedCornerShape(50),
-                    color = Color.White
+                    color = Color.White,
+                    modifier = Modifier.pressScale(actionInteraction, PressSpec.CHIP)
                 ) {
                     Text(
                         text = "去导入成绩",
@@ -470,12 +477,24 @@ private fun TermPill(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val interaction = rememberInteraction()
+    val bg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) Origin.Blue else Origin.Card,
+        animationSpec = androidx.compose.animation.core.tween(200),
+        label = "termPillBg"
+    )
+    val fg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) Color.White else Origin.Sub,
+        animationSpec = androidx.compose.animation.core.tween(200),
+        label = "termPillFg"
+    )
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(50),
-        color = if (selected) Origin.Blue else Origin.Card,
+        color = bg,
         border = if (selected) null else BorderStroke(1.dp, Origin.Line),
-        modifier = Modifier.height(28.dp)
+        modifier = Modifier.height(28.dp).pressScale(interaction, PressSpec.CHIP)
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -486,7 +505,7 @@ private fun TermPill(
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) Color.White else Origin.Sub,
+                color = fg,
                 maxLines = 1
             )
         }
@@ -510,17 +529,24 @@ private fun YearAccordionPanel(
     onSelectTerm: (TermTab) -> Unit
 ) {
     val cardShape = RoundedCornerShape(if (expanded) 16.dp else 12.dp)
-    val headerBackground = if (containsActive) Origin.BlueSoft else Origin.Card
+    val headerBackground by androidx.compose.animation.animateColorAsState(
+        targetValue = if (containsActive) Origin.BlueSoft else Origin.Card,
+        animationSpec = androidx.compose.animation.core.tween(220),
+        label = "yearHeaderBg"
+    )
+    val headerBorder by androidx.compose.animation.animateColorAsState(
+        targetValue = if (containsActive) Origin.Blue.copy(alpha = 0.30f) else Origin.Line,
+        animationSpec = androidx.compose.animation.core.tween(220),
+        label = "yearHeaderBorder"
+    )
+    val headerInteraction = rememberInteraction()
     // 外层 Surface 只负责卡片底色、描边与阴影；标题行自行绘制背景并铺满整宽整高。
     // 不用可点击 Surface：Material3 会给它加 48dp 最小触控高度，导致蓝带上下露出白边。
     Surface(
         shape = cardShape,
         color = Origin.Card,
         shadowElevation = if (expanded) 2.dp else 0.dp,
-        border = BorderStroke(
-            1.dp,
-            if (containsActive) Origin.Blue.copy(alpha = 0.30f) else Origin.Line
-        ),
+        border = BorderStroke(1.dp, headerBorder),
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
@@ -530,7 +556,11 @@ private fun YearAccordionPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(headerBackground)
-                    .clickable(onClick = onToggle)
+                    .clickable(
+                        interactionSource = headerInteraction,
+                        indication = skinRipple(Origin.Blue, radius = 48.dp),
+                        onClick = onToggle
+                    )
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -595,14 +625,10 @@ private fun YearAccordionPanel(
 @Composable
 fun GradesScreen(
     vm: AppViewModel,
-    onOpenSchedule: () -> Unit,
-    onOpenTasks: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenImport: () -> Unit
 ) {
     val grades by vm.grades.collectAsState()
     val config by vm.config.collectAsState()
-    val tasks by vm.tasks.collectAsState()
 
     var filter by remember { mutableStateOf(0) }
     var selectedTermKey by remember { mutableStateOf("") }
@@ -625,7 +651,6 @@ fun GradesScreen(
     val filterLabels = listOf("全部", "优秀", "良好", "不及格", "未评定")
     val filterLevels = listOf(null, GradeLevel.EXCELLENT, GradeLevel.GOOD, GradeLevel.FAIL, GradeLevel.UNKNOWN)
     val filtered = if (filter == 0) termGrades else termGrades.filter { GradeRules.levelOf(it) == filterLevels[filter] }
-    val pendingCount = tasks.count { !it.isDone }
 
     Scaffold(
         containerColor = Origin.Bg,
@@ -635,19 +660,7 @@ fun GradesScreen(
                 subtitle = "各学期成绩 · ${termTabs.size} 个学期 · ${grades.size} 门课程"
             )
         },
-        bottomBar = {
-            OriginDock(
-                selected = 2,
-                badgeCount = pendingCount,
-                onSelect = { index ->
-                    when (index) {
-                        0 -> onOpenSchedule()
-                        1 -> onOpenTasks()
-                        3 -> onOpenSettings()
-                    }
-                }
-            )
-        }
+        bottomBar = { DockSpacer() }
     ) { innerPadding ->
         Column(
             modifier = Modifier

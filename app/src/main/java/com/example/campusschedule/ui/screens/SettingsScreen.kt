@@ -67,12 +67,15 @@ import com.example.campusschedule.domain.padTwo
 import com.example.campusschedule.model.SemesterConfig
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.ConfirmDialog
-import com.example.campusschedule.ui.components.OriginDock
+import com.example.campusschedule.ui.components.DockSpacer
+import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginHeader
 import com.example.campusschedule.ui.components.OriginPrimaryButton
 import com.example.campusschedule.ui.components.OriginTextField
 import com.example.campusschedule.ui.components.SectionCard
 import com.example.campusschedule.ui.components.StepperRow
+import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberInteraction
 import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
 import com.example.campusschedule.ui.theme.SkinState
@@ -124,12 +127,16 @@ private fun SettingTile(
     onClick: () -> Unit,
     danger: Boolean = false
 ) {
+    val interaction = rememberInteraction()
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(18.dp),
         color = if (danger) Origin.DangerSoft else Origin.Field,
         border = BorderStroke(1.dp, if (danger) Origin.Danger.copy(alpha = 0.18f) else Origin.Line),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction, PressSpec.CARD)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -158,10 +165,13 @@ private fun SettingTile(
 
 @Composable
 private fun PillAction(text: String, container: Color, content: Color, onClick: () -> Unit) {
+    val interaction = rememberInteraction()
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(50),
-        color = container
+        color = container,
+        modifier = Modifier.pressScale(interaction, PressSpec.CHIP)
     ) {
         Text(
             text = text,
@@ -177,16 +187,11 @@ private fun PillAction(text: String, container: Color, content: Color, onClick: 
 @Composable
 fun SettingsScreen(
     vm: AppViewModel,
-    onOpenSchedule: () -> Unit,
-    onOpenTasks: () -> Unit,
-    onOpenGrades: () -> Unit,
     onOpenTransfer: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val config by vm.config.collectAsState()
     val courses by vm.courses.collectAsState()
-    val tasks by vm.tasks.collectAsState()
-    val pendingTotal = tasks.count { !it.isDone }
     val rememberZf by vm.rememberZfAccount.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -234,19 +239,7 @@ fun SettingsScreen(
         topBar = {
             OriginHeader(title = "设置", subtitle = "学期、提醒与数据")
         },
-        bottomBar = {
-            OriginDock(
-                selected = 3,
-                badgeCount = pendingTotal,
-                onSelect = { index ->
-                    when (index) {
-                        0 -> onOpenSchedule()
-                        1 -> onOpenTasks()
-                        2 -> onOpenGrades()
-                    }
-                }
-            )
-        }
+        bottomBar = { DockSpacer() }
     ) { innerPadding ->
         Column(
             modifier = Modifier

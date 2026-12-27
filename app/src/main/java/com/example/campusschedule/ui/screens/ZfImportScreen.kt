@@ -58,7 +58,10 @@ import com.example.campusschedule.model.Course
 import com.example.campusschedule.model.GradeRecord
 import com.example.campusschedule.ui.AppViewModel
 import com.example.campusschedule.ui.components.OriginHeader
+import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginPrimaryButton
+import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberInteraction
 import com.example.campusschedule.ui.theme.Origin
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -299,13 +302,15 @@ private fun ZfPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interaction = rememberInteraction()
     Surface(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         shape = RoundedCornerShape(23.dp),
         color = if (primary) Origin.Blue else Color.White,
         border = if (primary) null else BorderStroke(1.dp, Origin.Line),
-        modifier = modifier.height(46.dp)
+        modifier = modifier.height(46.dp).pressScale(interaction, PressSpec.BUTTON, enabled)
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -517,6 +522,7 @@ fun ZfImportScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val rememberInteraction = rememberInteraction()
                         Surface(
                             onClick = {
                                 scope.launch {
@@ -534,7 +540,7 @@ fun ZfImportScreen(
                                 1.5.dp,
                                 if (rememberAccount) Origin.Blue else Color(0xFFC9D3E3)
                             ),
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp).pressScale(rememberInteraction, PressSpec.CHIP)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 if (rememberAccount) {
