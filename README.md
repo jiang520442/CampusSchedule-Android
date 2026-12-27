@@ -11,16 +11,18 @@
 - 常驻通知优化：[docs/常驻通知优化说明.md](docs/常驻通知优化说明.md)（课前常驻至上课、上课后自动消失、点「知道了」提前关闭、强停后重开自动补发）
 - 真机调试：[docs/真机调试记录-2026-12-15.md](docs/真机调试记录-2026-12-15.md)（iQOO Neo9 / Android 17：360dp 窄屏适配、vivo 后台冻结与白名单、16:05 提醒复测）
 - 真机全量调试：[docs/真机全量调试记录-2026-12-19.md](docs/真机全量调试记录-2026-12-19.md)（覆盖安装与数据库 v3→v4 迁移、全页面走查、导出/剪贴板识别、闹钟与通知渠道检查及改进项记录）
+- 真机调试（v1.1.0 毛玻璃皮肤 / 滑动导航）：[docs/真机调试记录-2026-12-27.md](docs/真机调试记录-2026-12-27.md)（无线调试配对、新增功能与主要路径走查、27 张真机截图、性能与回归；修复非当前周周次条截断与版本号硬编码）
+- Release 说明（v1.1.0）：[docs/Release说明-v1.1.0.md](docs/Release说明-v1.1.0.md)
 - 真实课表导入样例：[samples/import-schedule.json](samples/import-schedule.json)（27 门课，字段与鸿蒙版备份一致）
-- 下载安装包：[GitHub Releases · v1.0.0-debug-20261219](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug-20261219)（APK 10.18 MB + zip 9.49 MB；本地 `dist/CampusSchedule-Android-debug.apk` 保留，`*.apk` 不入库）
+- 下载安装包：[GitHub Releases · v1.1.0-debug-20261227](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.0-debug-20261227)（APK 9.95 MB + zip 9.54 MB；本地 `dist/CampusSchedule-Android-debug.apk` 保留，`*.apk` 不入库）
 
 ## 下载安装
 
-- 最新版（2026-12-19）：<https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug-20261219>
-- 直接下载 APK：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.0.0-debug-20261219/ff-campus-schedule-v1.0.0-debug-20261219.apk>
-- 备用 zip（微信/QQ 传输若拦截 APK 时用）：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.0.0-debug-20261219/ff-campus-schedule-v1.0.0-debug-20261219.zip>
-- 历史版本（旧界面）：<https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug>
-- 包信息：debug 测试包，`com.example.campusschedule`，versionName 1.0.0，Android 8.0+；SHA256 `da3f3db9e9d39779b35ebf6b933172b1468e980fb77d3f73527b1845034769d1`
+- 最新版（2026-12-27 · v1.1.0 毛玻璃皮肤 + 滑动导航）：<https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.0-debug-20261227>
+- 直接下载 APK：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.1.0-debug-20261227/ff-campus-schedule-v1.1.0-debug-20261227.apk>
+- 备用 zip（微信/QQ 传输若拦截 APK 时用）：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.1.0-debug-20261227/ff-campus-schedule-v1.1.0-debug-20261227.zip>
+- 历史版本：[v1.0.0-debug-20261219（成绩 / 常驻通知）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug-20261219) · [v1.0.0-debug（旧界面）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug)
+- 包信息：debug 测试包，`com.example.campusschedule`，versionName 1.1.0（versionCode 2），Android 8.0+；APK SHA256 `9a1c30b910eb3b861a72881eb97af2a1515eed76e7c7c2b7bd7d615a816593f4`
 - 安装后请在设置页授予通知权限、允许精确闹钟，并把「上课提醒」的响铃/震动打开；vivo/iQOO 还需在电池后台耗电管理里允许后台高耗电与自启动。
 
 ## 界面预览
@@ -35,14 +37,19 @@
 |---|---|---|
 | ![事项](docs/screenshots/tasks.png) | ![导入与导出](docs/screenshots/transfer.png) | ![新增课程](docs/screenshots/course_edit.png) |
 
-## 近期更新（2026-12-27）
+## 近期更新（2026-12-27 · v1.1.0）
 
-- **新版毛玻璃 UI 皮肤（一键切换）**：课表页右上角新增扁圆「UI」按钮，单击 / 按压即切换为白色为主、淡蓝为辅的清新毛玻璃全局界面（柔光淡蓝渐变打底、半透明白玻璃卡片 + 1px 白色高光描边 + 淡蓝投影、135° 淡蓝渐变主按钮与 FAB、毛玻璃底部 Dock），再点切回原版。只改视觉样式，全部功能、数据状态、备份格式与接口行为保持不变，皮肤选择仅存进程内不落盘。
-- **交互与滑动导航升级**：全局按钮补充按压缩放 + 水波纹反馈与选中态缓动过渡；底部导航栏参考酷安改为滑动导航栏（选中胶囊弹簧滑动，支持在导航栏上左右拖动跟手切换，点击 / 拖动选中与页面一致）；四个顶层页支持左右滑动切页，配合页面切换过渡与换肤柔光过渡。详见 [docs/界面设计说明.md](docs/界面设计说明.md) 第十、十一节，截图：`docs/screenshots/glass_schedule.png`、`glass_grades.png`、`glass_settings.png`。
+- **新版毛玻璃 UI 皮肤（一键切换）**：课表页右上角扁圆「UI」按钮，单击 / 按压即切换为白色为主、淡蓝为辅的清新毛玻璃全局界面（柔光淡蓝渐变打底、半透明白玻璃卡片 + 1px 白色高光描边 + 淡蓝投影、135° 淡蓝渐变主按钮与 FAB、毛玻璃底部 Dock），再点切回原版；取消左右滑动切换，文案仅保留「UI」。只改视觉样式，全部功能、数据状态、备份格式与接口行为保持不变（切回原版与旧版逐像素一致），皮肤状态仅存进程内不落盘。
+- **交互与滑动导航升级**：全局按钮补充按压缩放 + 水波纹反馈与选中态缓动过渡；底部导航栏参考酷安改为滑动导航栏（选中胶囊弹簧滑动，支持在导航栏上左右拖动跟手切换，点击 / 拖动选中与页面一致）；课表 / 事项 / 成绩 / 设置四个顶层页支持左右滑动切页，配合页面切换过渡与换肤柔光过渡。详见 [docs/界面设计说明.md](docs/界面设计说明.md) 第十、十一、十二节。
+- **真机修复与验证**：360dp 窄屏非当前周周次条不再截断「共 N 周」；设置页 / 关于页版本号改为读取安装包（1.1.0）；关于页补充「双皮肤界面」说明。iQOO Neo9 / Android 17 无线调试全量走查通过（27 张真机截图、gfxinfo 50th 11ms / 90th 14ms / 99th 44ms / Janky 1.90%、logcat 无崩溃），记录见 [docs/真机调试记录-2026-12-27.md](docs/真机调试记录-2026-12-27.md)。
 
 | 新版·课表 | 新版·成绩 | 新版·设置 |
 |---|---|---|
 | ![新版课表](docs/screenshots/glass_schedule.png) | ![新版成绩](docs/screenshots/glass_grades.png) | ![新版设置](docs/screenshots/glass_settings.png) |
+
+| 新版·事项 | 新版·导入与导出 | 底部导航拖动跟手 |
+|---|---|---|
+| ![新版事项](docs/screenshots/glass_tasks.png) | ![新版导入导出](docs/screenshots/glass_transfer.png) | ![Dock 拖动](docs/screenshots/glass_dock_drag.png) |
 
 ## 近期更新（2026-12-19）
 
@@ -52,16 +59,18 @@
 - **常驻通知**：提前提醒后通知保留到上课自动消失，被滑动清除自动补发，点「知道了」提前关闭；vivo/iQOO 后台保活说明已内置。
 - **真机全量调试**：iQOO Neo9 / Android 17 完成安装迁移、全页面与导入导出走查、闹钟与通知渠道检查，记录见 [docs/真机全量调试记录-2026-12-19.md](docs/真机全量调试记录-2026-12-19.md)。
 
-## 构建与验证状态（2026-12-19）
+## 构建与验证状态（2026-12-27）
 
-- 已真实编译通过：JDK 17（Temurin 17.0.21.1）+ Gradle 8.7 + AGP 8.5.2 + Kotlin 1.9.24 + KSP 1.9.24-1.0.20 + Compose BOM 2024.06.00 + Room 2.6.1，Android SDK Platform 34 / Build-Tools 34.0.0；最新 main 构建 `assembleDebug --no-daemon` → **BUILD SUCCESSFUL**
-- 工程与工具链在 F 盘：`F:\安卓课程表开发\CampusSchedule-Android`、`F:\安卓课程表开发\.toolchain`（`gradle.properties` 已加 `android.overridePathCheck=true`，中文父目录下可正常出包）
-- 产物：`app/build/outputs/apk/debug/app-debug.apk`（10.18 MB；`dist/` 下有同名副本）
-- **模拟器 + 真机验证**：
-  - 模拟器（Android 17 / API 37）：课表、事项、成绩（多学期样例、补考 64 / 重修合格、学年折叠面板与蓝带铺满）、统一备份导出与自动识别预览均走查通过；数据库 v1→v4 迁移保留原课程
-  - 真机（iQOO Neo9 / V2338A，Android 17，1260×2800）：覆盖安装成功，数据库 v3→v4 迁移保留 30 门课；课表（第 16 周切第 15 周 / 回本周、课程详情、新增课程）、事项、成绩空态、设置（16/20 周、下一条提醒 12-21 07:50）、关于、导入导出（导出 11075 字符 / `ff-backup.json`、剪贴板识别预览、教务 WebView 登录页）、精确闹钟排程（12-21 07:50 exact）、通知渠道 `class_reminder`（HIGH）检查通过，logcat 无崩溃
+- 已真实编译通过：JDK 21（`C:/Users/LENOVO/.jdks/jbr-21.0.11`）+ Gradle 8.7 + AGP 8.5.2 + Kotlin 1.9.24 + KSP 1.9.24-1.0.20 + Compose BOM 2024.06.00 + Room 2.6.1，Android SDK Platform 34 / Build-Tools 34.0.0；`./gradlew assembleDebug --no-daemon` → **BUILD SUCCESSFUL**
+- 工程目录：`F:\安卓课程表开发\CampusSchedule-Android`（`gradle.properties` 已加 `android.overridePathCheck=true` 放行中文路径，并把 `org.gradle.java.home` 固定为本机可用的 JDK 21；原 `.toolchain` 目录已清理，裸跑 wrapper 即可出包）
+- 产物：`app/build/outputs/apk/debug/app-debug.apk`（9.95 MB，SHA256 `9a1c30b910eb3b861a72881eb97af2a1515eed76e7c7c2b7bd7d615a816593f4`；`dist/` 与 `../安装包/` 下有同名副本）
+- **真机验证（iQOO Neo9 / V2338A，Android 17，1260×2800，360×800dp，无线调试，v1.1.0 / versionCode 2）**：
+  - 覆盖安装保留数据：`course 31` / `campus_task 0` / `grade 46`，数据库 `user_version 4`
+  - 新增功能：UI 按钮单击换肤与再点切回（切回原版后与基线截图逐像素 diff = 0）、按压反馈（UI 按钮 / Dock / FAB 按住截图）、底部 Dock 拖动跟手与吸附（点击 / 拖动 / 滑动切页三者选中态逐像素一致）、内容区左右滑动切页与边缘回弹、换肤薄雾与页面过渡、毛玻璃皮肤下全部页面
+  - 既有功能回归：切周 / 回到本周 / 课程详情 / 新增课程、事项「新增 → 保存 → 勾选完成 → 编辑 → 删除」全链路并清理、成绩学年折叠与往期学期（2025-2026 第二学期 12 门，平均分 75.96）、设置页、关于页、导出全部数据（32056 字符）与剪贴板自动识别预览、系统文件选择器、教务 WebView 登录页（正方 V-9.0）、闹钟重排（12-28 07:50 exact）、通知渠道 `class_reminder`（HIGH）
+  - 性能与稳定：冷启动 446 ms；gfxinfo 50th 11 ms / 90th 14 ms / 95th 17 ms / 99th 44 ms，Janky 1.90%（1053 帧）；全程无崩溃 / ANR；详见 [docs/真机调试记录-2026-12-27.md](docs/真机调试记录-2026-12-27.md)
   - 真实教务账号登录抓取成绩仍需用户手动在真机完成（详见 [docs/真机全量调试记录-2026-12-19.md](docs/真机全量调试记录-2026-12-19.md) 待改进项）
-- 编译工具链在同级 `..\.toolchain`（JDK 17、Gradle 8.7、Android SDK、Gradle 缓存，以及从 C 盘迁来的 API 37.2 预览系统镜像 `android-sdk\system-images\android-37.2`），可复用也可整体删除
+- 模拟器（Android 17 / API 37，1080×2400）：此前已走查通过；本轮真机为更窄的 360dp 屏幕，新增功能与修复均在真机验证
 
 ## 已实现功能
 
@@ -73,14 +82,15 @@
 - 课前提醒：AlarmManager 链式单闹钟 + **常驻通知**；通知从提醒时刻保留到上课时间，上课后自动消失，被滑动清除会自动补发，点「知道了」可提前关闭；只提醒当前教学周实际开课，单双周、结课与学期结束后不误响；开机/更新/改时区自动重排，被强制停止后重新打开会补发当前时段提醒；设置页实时显示下一条提醒
 - 数据：Room 三表（course / campus_task / grade，数据库 v4）+ DataStore；一份 JSON 统一导出课表、事项、成绩与学期配置（文件 + 剪贴板）；导入自动识别完整备份 / 单独课表 / 单独成绩，只替换文件包含的部分；兼容鸿蒙版旧备份
 - 学期设置：学期名称、开学第一天（自动对齐所在自然周周一）、总周数、当前周推算、提前提醒分钟、周末开关、记住教务账密、清空数据（同步取消提醒）
+- 双皮肤界面：课表页右上角扁圆「UI」按钮单击 / 按压在 OriginOS 原版与新版毛玻璃皮肤之间切换（仅改视觉，进程内状态）；全局按压缩放 + 水波纹反馈、选中态与页面过渡；底部滑动导航栏（点击 / 左右拖动跟手 / 弹簧吸附）；四个顶层页支持左右滑动切页
 - 关于与隐私说明页
 
 未做：桌面小组件（对应鸿蒙版 FR-07，原版也未实现）、端侧 PDF/xlsx 解析、WebView 域名白名单、自动化测试。
 
 ## 环境要求
 
-- Android Studio（Ladybug 2024.2 或更新，自带 JDK 17 与 Android SDK）
-- JDK 17（命令行构建时用；**不要用 DevEco Studio 的 JBR 25**）
+- Android Studio（Ladybug 2024.2 或更新，自带 JDK 17/21 与 Android SDK）
+- JDK 17 或 21（命令行构建时用；本机 `gradle.properties` 固定为本机已安装的 `C:/Users/LENOVO/.jdks/jbr-21.0.11`，**不要用 DevEco Studio 的 JBR 25**）
 - Android SDK Platform 34、Build-Tools 34.0.0、Platform-Tools
 - 真机 Android 8.0（API 26）及以上
 
@@ -103,11 +113,11 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 本机同时装了 DevEco Studio 时，请务必显式设置 `JAVA_HOME` 为 Android Studio 的 `jbr`（JDK 17/21），不要把 DevEco 的 `jbr`（JDK 25）用作 `JAVA_HOME`。
 
-> 本机 Android Studio 2026.2.3 自带 JBR 25，Gradle 8.7 不支持；工程已在 `gradle.properties` 用 `org.gradle.java.home` 固定到同级 `.toolchain` 的 JDK 17（已实测 JBR 25 启动 wrapper 仍会切到 JDK 17 并构建成功）。若 Studio Sync 仍报 JDK 版本错误，在 Settings → Build Tools → Gradle → Gradle JDK 手动添加该 JDK 17。`local.properties` 已指向 `.toolchain\android-sdk`（Platform 34），模拟器 AVD 已迁到 `F:\Android\avd`（C 盘只剩 4 GB，放不下 12 GB 的 userdata）；原 `Medium Phone` 用的 16KB 页大小预览镜像会 zygote 循环崩溃，请改选新建的 `Medium Phone 37 (可用)`（API 37.0 普通镜像，冷启动约 2 分钟，已实测 `sys.boot_completed=1`）。
+> 本机 Android Studio 2026.2.3 自带 JBR 25，Gradle 8.7 不支持；工程已在 `gradle.properties` 用 `org.gradle.java.home` 固定到本机 JDK 21（`C:/Users/LENOVO/.jdks/jbr-21.0.11`，已实测 `./gradlew assembleDebug --no-daemon` 直接构建成功）。若 Studio Sync 仍报 JDK 版本错误，在 Settings → Build Tools → Gradle → Gradle JDK 手动选择该 JDK 17/21。`local.properties` 指向 `C:\Users\LENOVO\AppData\Local\Android\Sdk`（Platform 34）；模拟器 AVD 在 `F:\Android\avd`（C 盘空间不足，原 Medium Phone 的 16KB 页大小预览镜像会 zygote 循环崩溃，模拟器调试请用 `Medium Phone 37` 普通镜像）。
 
 ## 包名与版本
 
 - `applicationId` / `namespace`：`com.example.campusschedule`
-- `minSdk 26`，`compileSdk / targetSdk 34`，`versionName 1.0.0`
+- `minSdk 26`，`compileSdk / targetSdk 34`，`versionName 1.1.0` / `versionCode 2`
 - 应用名：ff课程表（非学校官方应用）
 - 图标：深蓝渐变底 + 白色日历图形（自适应图标：`ic_launcher_foreground` 多密度 PNG + 背景色 `#375079`，另附 48–192px 遗留方形/圆形 PNG）

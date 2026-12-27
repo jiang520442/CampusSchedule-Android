@@ -184,6 +184,12 @@ fun ScheduleScreen(
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 非当前周时右侧还会出现「本周」按钮，360dp 窄屏下副文案只保留日期区间，避免「共 N 周」被省略号截断
+                        val weekBarMeta = if (displayedWeek == currentWeek) {
+                            "$rangeText · 共 ${config.totalWeeks} 周"
+                        } else {
+                            rangeText
+                        }
                         Text(
                             text = "第 $displayedWeek 周",
                             fontSize = 21.sp,
@@ -194,7 +200,7 @@ fun ScheduleScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$rangeText · 共 ${config.totalWeeks} 周",
+                                text = weekBarMeta,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color.White.copy(alpha = 0.9f),

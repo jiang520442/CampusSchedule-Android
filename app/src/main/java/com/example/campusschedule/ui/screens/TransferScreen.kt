@@ -50,6 +50,7 @@ import com.example.campusschedule.ui.components.PressSpec
 import com.example.campusschedule.ui.components.OriginPrimaryButton
 import com.example.campusschedule.ui.components.SectionCard
 import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberAppVersionName
 import com.example.campusschedule.ui.components.rememberInteraction
 import com.example.campusschedule.ui.theme.Origin
 import com.example.campusschedule.util.BackupPayload
@@ -442,6 +443,7 @@ private fun FeatureItem(title: String, desc: String) {
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    val appVersion = rememberAppVersionName()
     Scaffold(
         containerColor = Origin.Bg,
         topBar = {
@@ -481,13 +483,13 @@ fun AboutScreen(onBack: () -> Unit) {
                     Spacer(modifier = Modifier.height(14.dp))
                     Text("ff课程表", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(
-                        text = "Android 版 1.0.0 · Kotlin + Jetpack Compose",
+                        text = "Android 版 $appVersion · Kotlin + Jetpack Compose",
                         fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.9f),
                         modifier = Modifier.padding(top = 4.dp)
                     )
                     Text(
-                        text = "由鸿蒙版 CampusSchedule 迁移，界面采用白底蓝调 OriginOS 风格",
+                        text = "由鸿蒙版 CampusSchedule 迁移，白底蓝调 OriginOS 风格；课表页右上角「UI」可切换毛玻璃新界面",
                         fontSize = 12.sp,
                         color = Color.White.copy(alpha = 0.82f),
                         modifier = Modifier.padding(top = 2.dp)
@@ -501,6 +503,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 FeatureItem("教务导入", "正方 jwglxt 账号密码登录后在应用内 WebView 注入抓取课表与账号下各学期成绩（含补考/重修）")
                 FeatureItem("成绩", "成绩页按学期切换查看，汇总平均分、学分与优秀/良好/不及格统计；补考/重修取最高一次作为有效成绩并保留初修记录")
                 FeatureItem("作业与考试", "分类筛选、截止倒计时、完成勾选、关联课程、删除")
+                FeatureItem("双皮肤界面", "课表页右上角扁圆「UI」按钮单击 / 按压切换原版 OriginOS 与新版毛玻璃皮肤；全局按压反馈、弹簧选中态与页面过渡；底部导航栏可点击或左右滑动切换，内容区支持左右滑动换页")
                 FeatureItem("课前提醒", "系统闹钟 + 常驻通知，只提醒本周实际开课；单双周与结课后不误响，上课后自动消失")
                 FeatureItem("数据备份", "一份 JSON 打包课表、事项、成绩与学期配置（文件 + 剪贴板）；导入自动识别完整备份 / 单独课表 / 单独成绩，只替换文件实际包含的部分，兼容旧版鸿蒙备份")
             }

@@ -75,6 +75,7 @@ import com.example.campusschedule.ui.components.OriginTextField
 import com.example.campusschedule.ui.components.SectionCard
 import com.example.campusschedule.ui.components.StepperRow
 import com.example.campusschedule.ui.components.pressScale
+import com.example.campusschedule.ui.components.rememberAppVersionName
 import com.example.campusschedule.ui.components.rememberInteraction
 import com.example.campusschedule.ui.theme.GlassTokens
 import com.example.campusschedule.ui.theme.Origin
@@ -603,7 +604,7 @@ fun SettingsScreen(
                 )
                 SettingTile(
                     title = "关于与隐私说明",
-                    subtitle = "版本 1.0.0 · 数据仅存本机",
+                    subtitle = "版本 ${rememberAppVersionName()} · 数据仅存本机",
                     onClick = onOpenAbout
                 )
                 SettingTile(
