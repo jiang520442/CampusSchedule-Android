@@ -12,17 +12,18 @@
 - 真机调试：[docs/真机调试记录-2026-12-15.md](docs/真机调试记录-2026-12-15.md)（iQOO Neo9 / Android 17：360dp 窄屏适配、vivo 后台冻结与白名单、16:05 提醒复测）
 - 真机全量调试：[docs/真机全量调试记录-2026-12-19.md](docs/真机全量调试记录-2026-12-19.md)（覆盖安装与数据库 v3→v4 迁移、全页面走查、导出/剪贴板识别、闹钟与通知渠道检查及改进项记录）
 - 真机调试（v1.1.0 毛玻璃皮肤 / 滑动导航）：[docs/真机调试记录-2026-12-27.md](docs/真机调试记录-2026-12-27.md)（无线调试配对、新增功能与主要路径走查、27 张真机截图、性能与回归；修复非当前周周次条截断与版本号硬编码）
-- Release 说明（v1.1.0）：[docs/Release说明-v1.1.0.md](docs/Release说明-v1.1.0.md)
+- 真机修复（v1.1.1 原版 FAB 悬浮球色块）：[docs/真机修复记录-2026-12-28.md](docs/真机修复记录-2026-12-28.md)（定位透明底 Material FAB 投影叠画在蓝色底色上的根因，自绘 `Box` 调整投影层级，真机复测原版 / 毛玻璃两套皮肤并补发 Release）
+- Release 说明（v1.1.1）：[docs/Release说明-v1.1.1.md](docs/Release说明-v1.1.1.md)　·　（v1.1.0）：[docs/Release说明-v1.1.0.md](docs/Release说明-v1.1.0.md)
 - 真实课表导入样例：[samples/import-schedule.json](samples/import-schedule.json)（27 门课，字段与鸿蒙版备份一致）
-- 下载安装包：[GitHub Releases · v1.1.0-debug-20261227](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.0-debug-20261227)（APK 9.95 MB + zip 9.54 MB；本地 `dist/CampusSchedule-Android-debug.apk` 保留，`*.apk` 不入库）
+- 下载安装包：[GitHub Releases · v1.1.1-debug-20261228](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.1-debug-20261228)（APK 9.95 MB + zip 9.54 MB；本地 `dist/CampusSchedule-Android-debug.apk` 保留，`*.apk` 不入库）
 
 ## 下载安装
 
-- 最新版（2026-12-27 · v1.1.0 毛玻璃皮肤 + 滑动导航）：<https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.0-debug-20261227>
-- 直接下载 APK：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.1.0-debug-20261227/ff-campus-schedule-v1.1.0-debug-20261227.apk>
-- 备用 zip（微信/QQ 传输若拦截 APK 时用）：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.1.0-debug-20261227/ff-campus-schedule-v1.1.0-debug-20261227.zip>
-- 历史版本：[v1.0.0-debug-20261219（成绩 / 常驻通知）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug-20261219) · [v1.0.0-debug（旧界面）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug)
-- 包信息：debug 测试包，`com.example.campusschedule`，versionName 1.1.0（versionCode 2），Android 8.0+；APK SHA256 `9a1c30b910eb3b861a72881eb97af2a1515eed76e7c7c2b7bd7d615a816593f4`
+- 最新版（2026-12-28 · v1.1.1 修复原版 FAB 色块）：<https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.1-debug-20261228>
+- 直接下载 APK：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.1.1-debug-20261228/ff-campus-schedule-v1.1.1-debug-20261228.apk>
+- 备用 zip（微信/QQ 传输若拦截 APK 时用）：<https://github.com/jiang520442/CampusSchedule-Android/releases/download/v1.1.1-debug-20261228/ff-campus-schedule-v1.1.1-debug-20261228.zip>
+- 历史版本：[v1.1.0-debug-20261227（毛玻璃皮肤 / 滑动导航）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.1.0-debug-20261227) · [v1.0.0-debug-20261219（成绩 / 常驻通知）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug-20261219) · [v1.0.0-debug（旧界面）](https://github.com/jiang520442/CampusSchedule-Android/releases/tag/v1.0.0-debug)
+- 包信息：debug 测试包，`com.example.campusschedule`，versionName 1.1.1（versionCode 3），Android 8.0+；APK SHA256 `68bf333906a4c8abcafd9d19e4f1c2764ea4d9f3c2b096b897c784250da26ec8`
 - 安装后请在设置页授予通知权限、允许精确闹钟，并把「上课提醒」的响铃/震动打开；vivo/iQOO 还需在电池后台耗电管理里允许后台高耗电与自启动。
 
 ## 界面预览
@@ -36,6 +37,11 @@
 | 事项 | 导入与导出 | 新增课程 |
 |---|---|---|
 | ![事项](docs/screenshots/tasks.png) | ![导入与导出](docs/screenshots/transfer.png) | ![新增课程](docs/screenshots/course_edit.png) |
+
+## 近期更新（2026-12-28 · v1.1.1）
+
+- **原版悬浮球（FAB）色块修复**：v1.1.0 原版皮肤下右下角蓝色悬浮球出现八边形亮块 + 一圈暗影（`#3058D0` 暗带叠在 `#3B6CFF` 底色上）。根因是毛玻璃改造后 FAB 改为「透明底 Material FAB + 外层背景」，FAB 内部投影画在背景之上；现改为自绘 `Box` 并把投影放到不透明底色之下，原版恢复干净纯色 + 柔和阴影（按下 6dp→8dp），课表页与事项页 FAB 一并修复。
+- **影响范围**：仅原版皮肤 FAB 的绘制层级；毛玻璃皮肤 FAB 与 v1.1.0 逐像素一致，交互、数据、备份格式无任何变化。真机复测记录与前后对比见 [docs/真机修复记录-2026-12-28.md](docs/真机修复记录-2026-12-28.md)，修复后特写：`docs/screenshots/fab_origin_fixed.png`。
 
 ## 近期更新（2026-12-27 · v1.1.0）
 
@@ -59,11 +65,12 @@
 - **常驻通知**：提前提醒后通知保留到上课自动消失，被滑动清除自动补发，点「知道了」提前关闭；vivo/iQOO 后台保活说明已内置。
 - **真机全量调试**：iQOO Neo9 / Android 17 完成安装迁移、全页面与导入导出走查、闹钟与通知渠道检查，记录见 [docs/真机全量调试记录-2026-12-19.md](docs/真机全量调试记录-2026-12-19.md)。
 
-## 构建与验证状态（2026-12-27）
+## 构建与验证状态（2026-12-28）
 
 - 已真实编译通过：JDK 21（`C:/Users/LENOVO/.jdks/jbr-21.0.11`）+ Gradle 8.7 + AGP 8.5.2 + Kotlin 1.9.24 + KSP 1.9.24-1.0.20 + Compose BOM 2024.06.00 + Room 2.6.1，Android SDK Platform 34 / Build-Tools 34.0.0；`./gradlew assembleDebug --no-daemon` → **BUILD SUCCESSFUL**
 - 工程目录：`F:\安卓课程表开发\CampusSchedule-Android`（`gradle.properties` 已加 `android.overridePathCheck=true` 放行中文路径，并把 `org.gradle.java.home` 固定为本机可用的 JDK 21；原 `.toolchain` 目录已清理，裸跑 wrapper 即可出包）
-- 产物：`app/build/outputs/apk/debug/app-debug.apk`（9.95 MB，SHA256 `9a1c30b910eb3b861a72881eb97af2a1515eed76e7c7c2b7bd7d615a816593f4`；`dist/` 与 `../安装包/` 下有同名副本）
+- 产物：`app/build/outputs/apk/debug/app-debug.apk`（9.95 MB，SHA256 `68bf333906a4c8abcafd9d19e4f1c2764ea4d9f3c2b096b897c784250da26ec8`；`dist/` 与 `../安装包/` 下有同名副本）
+- **真机验证（v1.1.1 / versionCode 3，2026-12-28）**：覆盖安装保留数据（31 门课 / 0 事项 / 46 条成绩，数据库 v4）；原版课表页、事项页 FAB 暗带像素数 0（纯色 `#3B6CFF` + 柔和阴影），按压态颜色均匀无脏块；毛玻璃 FAB 与 v1.1.0 逐像素一致；FAB 点击进入新增课程 / 新增事项、返回、皮肤往返切换、非当前周周次条正常；冷启动 618 ms，logcat 无崩溃 / 无 ANR；详见 [docs/真机修复记录-2026-12-28.md](docs/真机修复记录-2026-12-28.md)
 - **真机验证（iQOO Neo9 / V2338A，Android 17，1260×2800，360×800dp，无线调试，v1.1.0 / versionCode 2）**：
   - 覆盖安装保留数据：`course 31` / `campus_task 0` / `grade 46`，数据库 `user_version 4`
   - 新增功能：UI 按钮单击换肤与再点切回（切回原版后与基线截图逐像素 diff = 0）、按压反馈（UI 按钮 / Dock / FAB 按住截图）、底部 Dock 拖动跟手与吸附（点击 / 拖动 / 滑动切页三者选中态逐像素一致）、内容区左右滑动切页与边缘回弹、换肤薄雾与页面过渡、毛玻璃皮肤下全部页面
@@ -118,6 +125,6 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 ## 包名与版本
 
 - `applicationId` / `namespace`：`com.example.campusschedule`
-- `minSdk 26`，`compileSdk / targetSdk 34`，`versionName 1.1.0` / `versionCode 2`
+- `minSdk 26`，`compileSdk / targetSdk 34`，`versionName 1.1.1` / `versionCode 3`
 - 应用名：ff课程表（非学校官方应用）
 - 图标：深蓝渐变底 + 白色日历图形（自适应图标：`ic_launcher_foreground` 多密度 PNG + 背景色 `#375079`，另附 48–192px 遗留方形/圆形 PNG）

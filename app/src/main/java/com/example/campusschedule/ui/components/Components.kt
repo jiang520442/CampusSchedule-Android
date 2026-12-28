@@ -44,8 +44,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -1079,6 +1077,7 @@ fun OriginDock(selected: Int, onSelect: (Int) -> Unit, badgeCount: Int = 0) {
 fun OriginFab(onClick: () -> Unit) {
     val glass = SkinState.isGlass
     val interaction = rememberInteraction()
+    val pressed by interaction.collectIsPressedAsState()
     val startColor by animateColorAsState(
         targetValue = if (glass) Color(0xFF7FB9FF) else Origin.Blue,
         animationSpec = tween(280),
@@ -1089,35 +1088,52 @@ fun OriginFab(onClick: () -> Unit) {
         animationSpec = tween(280),
         label = "fabEnd"
     )
-    FloatingActionButton(
-        onClick = onClick,
-        shape = CircleShape,
-        containerColor = Color.Transparent,
-        contentColor = Color.White,
-        elevation = FloatingActionButtonDefaults.elevation(
-            defaultElevation = if (glass) 0.dp else 6.dp,
-            pressedElevation = if (glass) 0.dp else 8.dp
-        ),
-        interactionSource = interaction,
+    val shadowElevation by animateDpAsState(
+        targetValue = when {
+            glass -> 16.dp
+            pressed -> 8.dp
+            else -> 6.dp
+        },
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 700f),
+        label = "fabElevation"
+    )
+    val shape = CircleShape
+    // 投影必须画在不透明底色之下：这里用自绘 Box 把 shadow 放在 background 之前，
+    // 不能再套透明底的 FloatingActionButton，否则其内部投影会叠画在蓝色底色上形成脏色块。
+    Box(
         modifier = Modifier
+            .size(56.dp)
             .pressScale(interaction, PressSpec.FAB)
-            .then(
-                if (glass) {
-                    Modifier.shadow(16.dp, CircleShape, ambientColor = GlassTokens.ShadowStrong, spotColor = GlassTokens.ShadowStrong)
-                } else {
-                    Modifier
-                }
+            .shadow(
+                elevation = shadowElevation,
+                shape = shape,
+                clip = false,
+                ambientColor = if (glass) GlassTokens.ShadowStrong else Color.Black,
+                spotColor = if (glass) GlassTokens.ShadowStrong else Color.Black
             )
+            .clip(shape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(startColor, endColor),
                     start = Offset.Zero,
                     end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
                 ),
-                CircleShape
+                shape
             )
+            .clickable(
+                interactionSource = interaction,
+                indication = skinRipple(Color.White.copy(alpha = 0.45f)),
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Default.Add, contentDescription = "添加", modifier = Modifier.size(26.dp))
+        Icon(
+            Icons.Default.Add,
+            contentDescription = "添加",
+            tint = Color.White,
+            modifier = Modifier.size(26.dp)
+        )
     }
 }
 
